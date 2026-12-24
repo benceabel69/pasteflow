@@ -1,4 +1,4 @@
-# Answers a question about GitHub's Windows machines themselves, without testing PasteFlow. Runs when probe.ps1 changes.
+# Answers a question about GitHub's Windows machines, next to the tests in windows-lab.yml. Runs when probe.ps1 changes.
 name: Windows probe
 
 on:
@@ -9,14 +9,17 @@ on:
 permissions:
   contents: write # only this may read a draft release
 
+defaults:
+  run:
+    shell: pwsh
+
 jobs:
   probe:
     runs-on: windows-11-arm
-    timeout-minutes: 10
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v7
       - run: ./probe.ps1
-        shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
       - uses: actions/upload-artifact@v7
@@ -26,3 +29,33 @@ jobs:
           path: probe-out
           if-no-files-found: ignore
           retention-days: 1
+
+  # Everything the app is tested for, on a Windows 11 that shows its effects.
+  app-with-effects:
+    runs-on: windows-11-arm
+    timeout-minutes: 40
+    env:
+      PF_ARTIFACTS: ${{ github.workspace }}\windows\artifacts
+      PASTEFLOW_DEV: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - name: Get the build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $run = Get-Content run.json | ConvertFrom-Json
+          curl.exe -sSfL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\build.zip" $run.asset
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Expand-Archive "$env:RUNNER_TEMP\build.zip" .
+          New-Item -ItemType Directory -Force $env:PF_ARTIFACTS | Out-Null
+          Add-Content "$env:SystemRoot\System32\drivers\etc\hosts" "`n127.0.0.1 pasteflow.ai`n127.0.0.1 www.pasteflow.ai"
+      - run: windows\ci\prepare.ps1
+      - run: ./effects.ps1
+      - run: windows\ci\e2e.ps1 -App windows\src\PasteFlow\bin\Release\net48\PasteFlow.exe
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: app-with-effects
+          path: windows/artifacts
+          if-no-files-found: ignore
+          retention-days: 3
