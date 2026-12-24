@@ -50,12 +50,13 @@ Say "== Processes with their parents"
 $known = @{}
 function Watch {
   $all = Get-CimInstance Win32_Process
-  $names = @{}; foreach ($p in $all) { $names[[int]$p.ProcessId] = "$($p.Name) “$($p.CommandLine)”" }
+  $names = @{}; foreach ($p in $all) { $names[[int]$p.ProcessId] = "$($p.Name) <$($p.CommandLine)>" }
   foreach ($p in $all) {
     if ($known.ContainsKey([int]$p.ProcessId)) { continue }
     $known[[int]$p.ProcessId] = $true
     if ($p.Name -match 'wsl|bash|terminal|openconsole|conhost|cmd\.exe|ScreenClip|Snipping|WWAHost|UserOOBE|CloudExperience') {
-      Say "$($p.CreationDate.ToString('HH:mm:ss')) $($p.ProcessId) $($p.Name) “$($p.CommandLine)” from $($p.ParentProcessId) $($names[[int]$p.ParentProcessId])".Substring(0, [Math]::Min(600, "$($p.CreationDate.ToString('HH:mm:ss')) $($p.ProcessId) $($p.Name) “$($p.CommandLine)” from $($p.ParentProcessId) $($names[[int]$p.ParentProcessId])".Length))
+      $line = "$($p.CreationDate.ToString('HH:mm:ss')) $($p.ProcessId) $($p.Name) <$($p.CommandLine)> from $($p.ParentProcessId) $($names[[int]$p.ParentProcessId])"
+      Say $line.Substring(0, [Math]::Min(600, $line.Length))
     }
   }
 }
@@ -84,7 +85,7 @@ foreach ($round in 1..12) {
   [Probe]::Chord(40, [uint16[]](0xA2, 0x41)); [Probe]::Chord(40, [uint16[]](0xA2, 0x43))
   Start-Sleep -Milliseconds 400
   $got = Get-Clipboard -Raw
-  Say "round $round, keys held $hold ms: $(if ($got -ceq $text) { 'right' } else { "WRONG “$got”" }) (in front: $front)"
+  Say "round $round, keys held $hold ms: $(if ($got -ceq $text) { 'right' } else { "WRONG <$got>" }) (in front: $front)"
   if ($got -cne $text) { Shot "wrong-$round" }
 }
 foreach ($i in 1..20) { Watch; Start-Sleep 3 }
