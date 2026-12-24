@@ -9,6 +9,10 @@ PasteFlow updates itself, so you normally don't need to download these by hand.
 
 # Mac
 
+## 0.3.7 (24 December 2026)
+- Return right after ⌘B waits until the blur is done, so the picture never leaves as it was. The same goes for copying, downloading and saving it.
+- Blur also finds phone and card numbers at the end of a sentence.
+
 ## 0.3.6 (24 December 2026)
 - Report a problem from PasteFlow's menu, from Settings › About or from the sign-in screen.
 - Blur (⌘B) finds more passwords and keys: in .env files, in connection strings and beside or below a label such as “Client Secret”. Its blocks are wider, so nothing shows at the edges. Check a screenshot before you share it.
