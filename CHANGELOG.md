@@ -19,6 +19,11 @@ PasteFlow updates itself, so you normally don't need to download these by hand.
 
 # Mac
 
+## 0.3.9 (24 December 2026)
+- What you copy in a password manager's extension in Chrome, Edge and other Chromium browsers isn't saved. Safari and Firefox don't say which extension a copy comes from.
+- A shorter history limit asks before it deletes anything.
+- A picture that finishes downloading no longer replaces something you copied in the meantime.
+
 ## 0.3.8 (24 December 2026)
 - Screenshots of apps you never save copies from stay out of PasteFlow too. While capture is paused, so do screenshot files and downloads.
 - Pasting the text of a blurred screenshot reads the blurred copy, so nothing hidden in the picture is left in the text.
