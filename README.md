@@ -41,6 +41,16 @@ In Terminal, iTerm, Warp, Ghostty, kitty, Alacritty, WezTerm, Hyper, Rio and Tab
 
 You don't need PasteFlow to paste an image into Claude Code: Control-V does it. PasteFlow adds ⌘V, every older screenshot, and markup before you paste. [Try the demo](https://pasteflow.ai/claude-code?utm_source=github&utm_medium=referral), or read [every way to paste an image into Claude Code](https://pasteflow.ai/guides/paste-images-into-claude-code?utm_source=github&utm_medium=referral).
 
+### Free Claude Code plugin
+
+Type "look at my screenshot" and Claude opens the newest one on your computer. Works on macOS, Windows, WSL and Linux, with or without PasteFlow.
+
+```
+/plugin install pasteflow --marketplace benceabel69/pasteflow
+```
+
+[What it does and how it works](plugins/pasteflow/README.md)
+
 ## Shortcuts
 
 | Press | To |
@@ -68,6 +78,6 @@ There's no sync between Macs, no iPhone app and no paste stack. Text is pasted w
 
 ## About this repository
 
-PasteFlow is closed source, so there's no app code here. This is the home of the [releases](https://github.com/benceabel69/pasteflow/releases), the [changelog](CHANGELOG.md) and the [issue tracker](https://github.com/benceabel69/pasteflow/issues). Bug reports and feature requests are read by the person who writes the app.
+PasteFlow is closed source, so there's no app code here. This is the home of the [releases](https://github.com/benceabel69/pasteflow/releases), the [changelog](CHANGELOG.md), the [issue tracker](https://github.com/benceabel69/pasteflow/issues) and the [Claude Code plugin](plugins/pasteflow), which is open source (MIT). Bug reports and feature requests are read by the person who writes the app.
 
 PasteFlow is made by Huftek Software Limited in Ireland. It isn't affiliated with Apple or Anthropic.

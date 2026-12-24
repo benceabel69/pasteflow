@@ -1,0 +1,19 @@
+{
+  "name": "pasteflow",
+  "displayName": "PasteFlow Screenshots",
+  "version": "1.0.0",
+  "description": "Say \"look at my screenshot\" and Claude opens the newest one, or the last few. No dragging files, no typing paths. macOS, Windows, WSL and Linux.",
+  "icon": "./.claude-plugin/icon.png",
+  "author": {
+    "name": "Huftek Software",
+    "url": "https://pasteflow.ai"
+  },
+  "homepage": "https://pasteflow.ai/claude-code",
+  "repository": "https://github.com/benceabel69/pasteflow",
+  "documentationUrl": "https://github.com/benceabel69/pasteflow/tree/main/plugins/pasteflow",
+  "supportUrl": "https://pasteflow.ai/support",
+  "privacyPolicyUrl": "https://pasteflow.ai/privacy",
+  "termsOfServiceUrl": "https://pasteflow.ai/terms",
+  "license": "MIT",
+  "keywords": ["screenshot", "screenshots", "image", "macos", "windows", "wsl"]
+}

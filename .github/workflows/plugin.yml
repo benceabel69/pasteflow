@@ -1,0 +1,72 @@
+name: Claude Code plugin
+
+on:
+  push:
+    paths: ["plugins/**", ".claude-plugin/**", "tests/**", ".github/workflows/plugin.yml"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scripts:
+    name: Scripts on ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 5
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Find screenshots
+        shell: bash
+        run: ./tests/screenshots.sh
+      - name: The same in Windows PowerShell
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $script = "plugins/pasteflow/skills/shot/scripts/shot.ps1"
+          $lines = @(powershell -NoProfile -ExecutionPolicy Bypass -File $script 1)
+          $lines
+          if ($lines.Count -ne 1 -or $lines[0] -notmatch "^\d+ minutes? ago\t.+\.png$") { throw "Unexpected: $lines" }
+          if (-not (Test-Path -LiteralPath ($lines[0] -split "`t")[1])) { throw "That path doesn't exist" }
+
+  wsl:
+    name: Scripts in WSL
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      # Someone in WSL clones with Linux line endings.
+      - run: git config --global core.autocrlf false
+      - uses: actions/checkout@v4
+      - name: Save a screenshot in Windows
+        shell: bash
+        run: |
+          mkdir -p "$(cygpath -u "$USERPROFILE")/Pictures/Screenshots"
+          cp images/icon.png "$(cygpath -u "$USERPROFILE")/Pictures/Screenshots/Screenshot 2026-12-24 010203.png"
+      - uses: Vampire/setup-wsl@4c48163d9f981914dd8caa0fc335fe19cca5bff4 # v7.2.0
+        with:
+          distribution: Ubuntu-24.04
+      - name: Find it from Linux
+        shell: wsl-bash {0}
+        run: |
+          line="$(./plugins/pasteflow/skills/shot/scripts/shot.sh 1)"
+          echo "$line"
+          path="$(printf '%s' "$line" | cut -f2)"
+          case "$path" in /mnt/c/Users/*/Pictures/Screenshots/*.png) ;; *) echo "Unexpected path"; exit 1 ;; esac
+          test -s "$path"
+
+  manifest:
+    name: Manifest
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-fund --no-audit -g @anthropic-ai/claude-code
+      - run: claude plugin validate --strict --profile directory plugins/pasteflow
+      - run: claude plugin validate --strict .
