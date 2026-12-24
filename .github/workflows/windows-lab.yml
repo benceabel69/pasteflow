@@ -161,6 +161,7 @@ jobs:
           Add-Content "$env:SystemRoot\System32\drivers\etc\hosts" "`n127.0.0.1 pasteflow.ai`n127.0.0.1 www.pasteflow.ai"
 
       - name: Get a Linux for WSL
+        timeout-minutes: 5 # half a minute, unless the machine hangs
         uses: Vampire/setup-wsl@4c48163d9f981914dd8caa0fc335fe19cca5bff4 # v7.2.0
         with:
           distribution: Ubuntu-24.04
