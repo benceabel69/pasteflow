@@ -1,10 +1,12 @@
-# Two questions about a new Windows 11 machine of GitHub's, without PasteFlow:
-# who opens the window that asks to update WSL, and do typed letters arrive in order in its Notepad?
+# One question about GitHub's Windows 11 machine, without PasteFlow: does its Notepad lose letters when keys come fast,
+# and does it matter whether another program listens to the keyboard, as hotkey tools do?
 $out = Join-Path $PWD 'probe-out'
 New-Item -ItemType Directory -Force $out | Out-Null
 
-Add-Type -ReferencedAssemblies System.Drawing.Common, System.Drawing.Primitives, System.Windows.Forms, System.Windows.Forms.Primitives, System.Console, System.Collections, System.Linq, System.Runtime.InteropServices, System.Threading.Thread, System.Private.Windows.Core, System.Private.Windows.GdiPlus -IgnoreWarnings -TypeDefinition @'
+Add-Type -ReferencedAssemblies System.Drawing.Common, System.Drawing.Primitives, System.Windows.Forms, System.Windows.Forms.Primitives, System.Console, System.Collections, System.Threading, System.Threading.Thread, System.Linq, System.ComponentModel.Primitives -TypeDefinition @'
 using System;
+using System.Collections.Generic;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
@@ -13,121 +15,115 @@ public static class Probe {
   [StructLayout(LayoutKind.Explicit, Size = 32)] public struct Data { [FieldOffset(0)] public KeyInput Key; }
   [StructLayout(LayoutKind.Sequential)] public struct Input { public uint Type; public Data Data; }
   [StructLayout(LayoutKind.Sequential)] public struct Rect { public int Left, Top, Right, Bottom; }
+  [StructLayout(LayoutKind.Sequential)] public struct Msg { public IntPtr W; public uint M; public IntPtr A; public IntPtr B; public uint T; public int X, Y; public uint P; }
   [DllImport("user32.dll", SetLastError = true)] static extern uint SendInput(uint n, Input[] inputs, int size);
   [DllImport("user32.dll")] static extern uint MapVirtualKey(uint code, uint type);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern short VkKeyScan(char c);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr w);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr w, out Rect r);
+  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr w, IntPtr after, int x, int y, int cx, int cy, uint flags);
   [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] static extern void mouse_event(uint flags, int x, int y, uint data, IntPtr extra);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr w, StringBuilder s, int n);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr w, StringBuilder s, int n);
-  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr w, out uint pid);
-  public static string Front() { var w = GetForegroundWindow(); var c = new StringBuilder(200); var t = new StringBuilder(300); GetClassName(w, c, 200); GetWindowText(w, t, 300); uint pid; GetWindowThreadProcessId(w, out pid); return c + " \u201C" + t + "\u201D process " + pid; }
-  public static void Click(int x, int y) { SetCursorPos(x, y); Thread.Sleep(40); mouse_event(2, 0, 0, 0, IntPtr.Zero); Thread.Sleep(30); mouse_event(4, 0, 0, 0, IntPtr.Zero); Thread.Sleep(200); }
-  public static void Drag(int x, int y, int toX, int toY) { SetCursorPos(x, y); Thread.Sleep(150); mouse_event(2, 0, 0, 0, IntPtr.Zero); for (int i = 1; i <= 10; i++) { SetCursorPos(x + (toX - x) * i / 10, y + (toY - y) * i / 10); mouse_event(1, 1, 0, 0, IntPtr.Zero); Thread.Sleep(25); } mouse_event(4, 0, 0, 0, IntPtr.Zero); }
-  static void Send(ushort key, uint flags) { var i = new Input[1]; i[0].Type = 1; i[0].Data.Key.Key = key; i[0].Data.Key.Scan = (ushort)MapVirtualKey(key, 0); i[0].Data.Key.Flags = flags; if (SendInput(1, i, Marshal.SizeOf(typeof(Input))) != 1) throw new Exception("refused " + Marshal.GetLastWin32Error()); }
-  public static void Chord(int hold, params ushort[] keys) { foreach (var k in keys) { Send(k, 0); Thread.Sleep(hold); } Thread.Sleep(hold); for (int i = keys.Length - 1; i >= 0; i--) { Send(keys[i], 2); Thread.Sleep(10); } }
-  public static void Type(string text, int hold) { foreach (char c in text) { short s = VkKeyScan(c); var k = (ushort)(s & 0xFF); if ((s & 0x100) != 0) Chord(hold, 0xA0, k); else Chord(hold, k); } }
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr w);
+  delegate bool Found(IntPtr w, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(Found f, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr p, Found f, IntPtr l);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SendMessageW")] static extern IntPtr SendMessage(IntPtr w, uint m, IntPtr a, StringBuilder b);
+  delegate IntPtr Hook(int code, IntPtr a, IntPtr b);
+  [DllImport("user32.dll", SetLastError = true)] static extern IntPtr SetWindowsHookEx(int id, Hook h, IntPtr module, uint thread);
+  [DllImport("user32.dll")] static extern bool UnhookWindowsHookEx(IntPtr h);
+  [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr h, int code, IntPtr a, IntPtr b);
+  [DllImport("user32.dll")] static extern int GetMessage(out Msg m, IntPtr w, uint a, uint b);
+  [DllImport("user32.dll")] static extern bool PostThreadMessage(uint t, uint m, IntPtr a, IntPtr b);
+  [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetModuleHandle(string n);
+
+  static string ClassOf(IntPtr w) { var c = new StringBuilder(200); GetClassName(w, c, 200); return c.ToString(); }
+  public static string Front() { var w = GetForegroundWindow(); var t = new StringBuilder(300); GetWindowText(w, t, 300); return t + " (" + ClassOf(w) + ")"; }
+  public static IntPtr Notepad() { IntPtr n = IntPtr.Zero; EnumWindows((w, l) => { if (ClassOf(w) == "Notepad" && IsWindowVisible(w)) { n = w; return false; } return true; }, IntPtr.Zero); return n; }
+  public static IntPtr Field() { IntPtr f = IntPtr.Zero; EnumChildWindows(Notepad(), (w, l) => { var c = ClassOf(w); if (c == "Edit" || c == "RichEditD2DPT") { f = w; return false; } return true; }, IntPtr.Zero); return f; }
+  public static string FieldClass() { var f = Field(); return f == IntPtr.Zero ? "" : ClassOf(f); }
+  public static string Text() { var t = new StringBuilder(8192); SendMessage(Field(), 0xD, new IntPtr(t.Capacity), t); return t.ToString(); }
+  public static void Place() { SetWindowPos(Notepad(), IntPtr.Zero, 540, 380, 440, 300, 4); }
+  public static void Click(int x, int y) { SetCursorPos(x, y); Thread.Sleep(40); mouse_event(2, 0, 0, 0, IntPtr.Zero); Thread.Sleep(30); mouse_event(4, 0, 0, 0, IntPtr.Zero); Thread.Sleep(150); }
+
+  static Input Key(ushort key, bool up) { var i = new Input(); i.Type = 1; i.Data.Key.Key = key; i.Data.Key.Scan = (ushort)MapVirtualKey(key, 0); i.Data.Key.Flags = (up ? 2u : 0) | (key == 0x2E ? 1u : 0); return i; }
+  static void Send(params Input[] all) { if (SendInput((uint)all.Length, all, Marshal.SizeOf(typeof(Input))) != all.Length) throw new Exception("refused " + Marshal.GetLastWin32Error()); }
+  public static void Chord(params ushort[] keys) { foreach (var k in keys) { Send(Key(k, false)); Thread.Sleep(18); } Thread.Sleep(18); for (int i = keys.Length - 1; i >= 0; i--) { Send(Key(keys[i], true)); Thread.Sleep(10); } }
+  static void Type(string text) { foreach (char c in text) { short s = VkKeyScan(c); var k = (ushort)(s & 0xFF); if ((s & 0x100) != 0) Chord(0xA0, k); else Chord(k); } }
+  static void AtOnce(string word) { var all = new List<Input>(); foreach (char c in word) { all.Add(Key(char.ToUpperInvariant(c), false)); all.Add(Key(char.ToUpperInvariant(c), true)); } Send(all.ToArray()); }
+
+  public static string Sentences(bool withBatches) {
+    const string sentence = "Written in Notepad by Zoe, line 7. ", word = "abcdefghijklmnopqrstuvwxyz ";
+    var expected = new StringBuilder();
+    for (int i = 0; i < 6; i++) { expected.Append(sentence); Type(sentence); if (withBatches) { expected.Append(word); AtOnce(word); } }
+    return expected.ToString();
+  }
+  public static bool Empty() {
+    Chord(0xA2, (ushort)'A'); Chord(0x2E);
+    for (int i = 0; i < 80; i++) { if (Text().Length == 0) return true; Thread.Sleep(25); }
+    return false;
+  }
+  public static string Compare(string expected) {
+    string got = "";
+    for (int i = 0; i < 100; i++) { got = Text(); if (got == expected) return null; Thread.Sleep(40); }
+    int at = 0; while (at < got.Length && at < expected.Length && got[at] == expected[at]) at++;
+    return got.Length + " characters instead of " + expected.Length + ", different from place " + at + " on: [" + got.Substring(at, Math.Min(70, got.Length - at)) + "] instead of [" + expected.Substring(at, Math.Min(70, expected.Length - at)) + "]";
+  }
+
+  // A program that only listens: it passes every key on, after the given time.
+  static Hook _hook; static uint _thread; static double _wait; public static int Heard; public static double Longest;
+  public static void Listen(double milliseconds) {
+    _wait = milliseconds; Heard = 0; var ready = new ManualResetEvent(false);
+    var t = new Thread(() => {
+      _thread = GetCurrentThreadId(); IntPtr h = IntPtr.Zero;
+      _hook = (code, a, b) => { var clock = Stopwatch.StartNew(); Heard++; while (clock.Elapsed.TotalMilliseconds < _wait) { } return CallNextHookEx(h, code, a, b); };
+      h = SetWindowsHookEx(13, _hook, GetModuleHandle(null), 0); if (h == IntPtr.Zero) throw new Exception("no hook " + Marshal.GetLastWin32Error());
+      ready.Set(); Msg m; while (GetMessage(out m, IntPtr.Zero, 0, 0) > 0) { } UnhookWindowsHookEx(h);
+    });
+    t.IsBackground = true; t.Priority = ThreadPriority.Highest; t.Start(); ready.WaitOne(5000);
+  }
+  public static void StopListening() { PostThreadMessage(_thread, 0x12, IntPtr.Zero, IntPtr.Zero); Thread.Sleep(200); }
 }
 '@
 
 function Say($text) { $line = "$((Get-Date).ToString('HH:mm:ss.fff')) $text"; Write-Host $line; Add-Content "$out\log.txt" $line }
-function Shot($name) {
-  $size = [System.Windows.Forms.SystemInformation]::VirtualScreen
-  $picture = [System.Drawing.Bitmap]::new($size.Width, $size.Height)
-  $g = [System.Drawing.Graphics]::FromImage($picture); $g.CopyFromScreen(0, 0, 0, 0, $picture.Size); $g.Dispose()
-  $picture.Save("$out\$name.png"); $picture.Dispose()
-}
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 
 Say "== Getting the machine ready"
 ./prepare.ps1 | ForEach-Object { Say "prepare: $_" }
-$store = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore'
-function Consents($when) {
-  Get-ChildItem "$store\graphicsCapture*" -Recurse -ErrorAction SilentlyContinue | ForEach-Object { Say "$when $($_.Name.Replace('HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\', '')) = $($_.GetValue('Value'))" }
-}
-Consents 'ready:'
-Say "in front: $([Probe]::Front())"
 
-Say "== Processes with their parents"
-$known = @{}
-function Watch {
-  $all = Get-CimInstance Win32_Process
-  $names = @{}; foreach ($p in $all) { $names[[int]$p.ProcessId] = "$($p.Name) <$($p.CommandLine)>" }
-  foreach ($p in $all) {
-    if ($known.ContainsKey([int]$p.ProcessId)) { continue }
-    $known[[int]$p.ProcessId] = $true
-    if ($p.Name -match 'wsl|bash|terminal|openconsole|conhost|cmd\.exe|ScreenClip|Snipping|WWAHost|UserOOBE|CloudExperience') {
-      $line = "$($p.CreationDate.ToString('HH:mm:ss')) $($p.ProcessId) $($p.Name) <$($p.CommandLine)> from $($p.ParentProcessId) $($names[[int]$p.ParentProcessId])"
-      Say $line.Substring(0, [Math]::Min(600, $line.Length))
+Start-Process notepad.exe
+$clock = [System.Diagnostics.Stopwatch]::StartNew()
+while ([Probe]::FieldClass() -eq '' -and $clock.Elapsed.TotalSeconds -lt 20) { Start-Sleep -Milliseconds 100 }
+Say "Notepad's field after $([int]$clock.Elapsed.TotalMilliseconds) ms: $([Probe]::FieldClass())"
+[Probe]::Place(); Start-Sleep -Milliseconds 800
+[Probe]::Click(700, 560)
+Say "in front: $([Probe]::Front())"
+Start-Sleep -Seconds 3
+
+$pairs = @(
+  @{ Name = 'nobody listens';                Wait = -1 },
+  @{ Name = 'a program listens, 0 ms';       Wait = 0 },
+  @{ Name = 'a program listens, 2 ms';       Wait = 2 }
+)
+for ($round = 1; $round -le 3; $round++) {
+  foreach ($pair in $pairs) {
+    if ($pair.Wait -ge 0) { [Probe]::Listen($pair.Wait) }
+    foreach ($batches in $false, $true) {
+      if (-not [Probe]::Empty()) { Say "it doesn't get empty: $([Probe]::Text().Length) characters, in front: $([Probe]::Front())"; [Probe]::Click(700, 560) }
+      $expected = [Probe]::Sentences($batches)
+      $wrong = [Probe]::Compare($expected)
+      Say ("round {0}, {1}, {2}: {3}" -f $round, $pair.Name, $(if ($batches) { 'with bursts' } else { 'typed only' }), $(if ($wrong) { "WRONG $wrong" } else { 'right' }))
     }
+    if ($pair.Wait -ge 0) { [Probe]::StopListening(); Say "  heard $([Probe]::Heard) key events" }
   }
 }
-Watch
-Shot 'start'
-Say "in front: $([Probe]::Front())"
-
-Say "== Typing into Notepad without PasteFlow"
-$text = 'Written in Notepad by Zoe, line 7'
-[Probe]::Chord(40, [uint16[]](0x1B)); Start-Sleep 1
-Say "after Esc in front: $([Probe]::Front())"
-foreach ($fresh in 1..2) {
-  Get-Process Notepad -ErrorAction SilentlyContinue | Stop-Process -Force
-  Remove-Item "$env:LOCALAPPDATA\Packages\Microsoft.WindowsNotepad_8wekyb3d8bbwe\LocalState\TabState\*" -Force -ErrorAction SilentlyContinue
-  Start-Sleep 1
-  Start-Process notepad.exe
-  $window = [IntPtr]::Zero
-  foreach ($try in 1..100) { $p = Get-Process Notepad -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1; if ($p) { $window = $p.MainWindowHandle; break }; Start-Sleep -Milliseconds 50 }
-  $r = [Probe+Rect]::new(); [Probe]::GetWindowRect($window, [ref]$r) | Out-Null
-  [Probe]::Click([int](($r.Left + $r.Right) / 2), [int]($r.Top + ($r.Bottom - $r.Top) * 2 / 3))
-  $front = [Probe]::Front()
-  [Probe]::Type($text, 18)
-  Start-Sleep -Milliseconds 150
-  [Probe]::Chord(18, [uint16[]](0xA2, 0x41)); [Probe]::Chord(18, [uint16[]](0xA2, 0x43))
-  Start-Sleep -Milliseconds 600
-  $got = Get-Clipboard -Raw
-  Say "round fresh $fresh, right after it opened: $(if ($got -ceq $text) { 'right' } else { "WRONG <$got>" }) (in front: $front)"
-  Shot "fresh-$fresh"
-}
-Say "Notepad: $window"
-foreach ($round in 1..2) {
-  Watch
-  [Probe]::SetForegroundWindow($window) | Out-Null
-  $r = [Probe+Rect]::new(); [Probe]::GetWindowRect($window, [ref]$r) | Out-Null
-  [Probe]::Click([int](($r.Left + $r.Right) / 2), [int]($r.Top + ($r.Bottom - $r.Top) * 2 / 3))
-  $front = [Probe]::Front()
-  [Probe]::Chord(18, [uint16[]](0xA2, 0x41)); [Probe]::Chord(18, [uint16[]](0x2E))
-  Start-Sleep -Milliseconds 200
-  $hold = if ($round -le 6) { 18 } elseif ($round -le 9) { 40 } else { 80 }
-  [Probe]::Type($text, $hold)
-  Start-Sleep -Milliseconds 700
-  [Probe]::Chord(40, [uint16[]](0xA2, 0x41)); [Probe]::Chord(40, [uint16[]](0xA2, 0x43))
-  Start-Sleep -Milliseconds 400
-  $got = Get-Clipboard -Raw
-  Say "round $round, keys held $hold ms: $(if ($got -ceq $text) { 'right' } else { "WRONG <$got>" }) (in front: $front)"
-  if ($got -cne $text) { Shot "wrong-$round" }
-}
-Say "== A screenshot with Win+Shift+S"
-foreach ($allowed in @($true)) {
-  if ($false) {
-    New-Item "$store\graphicsCaptureWithoutBorder\Microsoft.ScreenSketch_8wekyb3d8bbwe" -Force | Out-Null
-    Set-ItemProperty "$store\graphicsCaptureWithoutBorder\Microsoft.ScreenSketch_8wekyb3d8bbwe" Value Allow
-  }
-  [Probe]::Chord(40, [uint16[]](0x5B, 0xA0, 0x53))
-  Start-Sleep 4
-  Say "allowed beforehand: $allowed; in front: $([Probe]::Front())"
-  [Probe]::Drag(300, 300, 700, 500)
-  foreach ($i in 1..5) { Start-Sleep 2; Say "after $($i * 2) s in front: $([Probe]::Front())" }
-  Shot "snip-$allowed"
-  Consents 'after:'
-  [Probe]::Chord(40, [uint16[]](0x1B))
-  Start-Sleep 2
-  Say "after Esc in front: $([Probe]::Front())"
-  Consents 'after Esc:'
-}
-foreach ($i in 1..6) { Watch; Start-Sleep 3 }
-Shot 'end'
-Say "in front: $([Probe]::Front())"
-exit 0
+$size = [System.Windows.Forms.SystemInformation]::VirtualScreen
+$picture = [System.Drawing.Bitmap]::new($size.Width, $size.Height)
+$g = [System.Drawing.Graphics]::FromImage($picture); $g.CopyFromScreen(0, 0, 0, 0, $picture.Size); $g.Dispose()
+$picture.Save("$out\end.png"); $picture.Dispose()
+Say "done"
