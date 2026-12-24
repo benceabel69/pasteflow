@@ -6,6 +6,7 @@ name: Windows lab
 on:
   push:
     branches: [windows-lab]
+    paths: [run.json] # scripts/windows-lab.sh writes it
 
 permissions:
   contents: write # only this may read a draft release

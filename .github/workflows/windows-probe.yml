@@ -1,0 +1,26 @@
+# Answers a question about GitHub's Windows machines themselves, without testing PasteFlow. Runs when probe.ps1 changes.
+name: Windows probe
+
+on:
+  push:
+    branches: [windows-lab]
+    paths: [probe.ps1]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: windows-11-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: ./probe.ps1
+        shell: pwsh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: probe
+          path: probe-out
+          if-no-files-found: ignore
+          retention-days: 1
