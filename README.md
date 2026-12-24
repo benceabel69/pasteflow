@@ -31,6 +31,8 @@ Or [download the DMG](https://pasteflow.ai/download?utm_source=github&utm_medium
 
 Tap Ctrl twice to open it. It keeps the text, links, pictures, screenshots and files you copy, finds them by word, app or day, and pastes with Enter. In Command Prompt and PowerShell a picture arrives as a file path, so Claude Code and other command-line tools can open it.
 
+Ctrl+D marks a screenshot up, also right after you take it. Tap Shift twice to copy the code of any color on your screen.
+
 The rest of this page is about the Mac app.
 
 ## What it does

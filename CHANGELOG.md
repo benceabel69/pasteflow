@@ -4,6 +4,12 @@ PasteFlow updates itself, so you normally don't need to download these by hand.
 
 # Windows
 
+## 0.2.0 beta (24 December 2026)
+- Mark Up: press Ctrl+D on a picture, or right after you take a screenshot. Arrows, boxes, text, numbered steps, a highlighter, blur and crop, and a border you can write in. Enter pastes the picture, Ctrl+S saves and copies it, and your original stays.
+- Color picker: tap Shift twice, point with the magnifier and click. The color's code is copied and kept in your Colors folder.
+- Fixed: PasteFlow could open too large right after the scale of the screen changed.
+- When an app is still busy copying, PasteFlow waits for it instead of reading too early.
+
 ## 0.1.0 beta (24 December 2026)
 - The first public version for Windows 10 and 11: clipboard and screenshot history, opened by tapping Ctrl twice.
 
