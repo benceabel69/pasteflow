@@ -1,13 +1,63 @@
-# Some checks of the running app only: the ones with "history" in their name, with the build named in probe.json.
+# An installed 0.2.1 has to update itself to the version on the real website, with nobody pressing anything.
 $out = Join-Path $PWD 'probe-out'
 New-Item -ItemType Directory -Force $out | Out-Null
-$run = Get-Content probe.json | ConvertFrom-Json
-curl.exe -sSfL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\build.zip" $run.asset
-if ($LASTEXITCODE -ne 0) { exit 1 }
-Expand-Archive "$env:RUNNER_TEMP\build.zip" .
-Add-Content "$env:SystemRoot\System32\drivers\etc\hosts" "`n127.0.0.1 pasteflow.ai`n127.0.0.1 www.pasteflow.ai"
-$env:PF_ARTIFACTS = $out
-$env:PASTEFLOW_DEV = '1'
-windows\ci\prepare.ps1
-windows\ci\e2e.ps1 -App windows\src\PasteFlow\bin\Release\net48\PasteFlow.exe -Only 'history'
-exit $LASTEXITCODE
+$exe = "$env:LOCALAPPDATA\Programs\PasteFlow\app\PasteFlow.exe"
+$data = "$env:LOCALAPPDATA\PasteFlow"
+$sentence = 'The sentence from before the update 4821'
+$failed = 0
+function Check($name, $ok) { Write-Host "  $(if ($ok) { 'ok     ' } else { 'FAILED ' }) $name"; if (-not $ok) { $script:failed++ } }
+function Installed { (Get-Item $exe -ErrorAction SilentlyContinue).VersionInfo.FileVersion }
+function Until($seconds, $what) {
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    while ($clock.Elapsed.TotalSeconds -lt $seconds) {
+        if (& $what) { return [math]::Round($clock.Elapsed.TotalSeconds, 1) }
+        Start-Sleep -Milliseconds 500
+    }
+    return $null
+}
+function IsKept($text) {
+    foreach ($name in 'history.db', 'history.db-wal') {
+        try {
+            $file = [IO.File]::Open("$data\$name", 'Open', 'Read', 'ReadWrite, Delete')
+            $bytes = New-Object byte[] $file.Length; $null = $file.Read($bytes, 0, $bytes.Length); $file.Dispose()
+            if ([Text.Encoding]::UTF8.GetString($bytes).Contains($text)) { return $true }
+        } catch { }
+    }
+    return $false
+}
+function Picture($name) {
+    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+    $area = [Windows.Forms.SystemInformation]::VirtualScreen
+    $picture = New-Object Drawing.Bitmap $area.Width, $area.Height
+    $drawing = [Drawing.Graphics]::FromImage($picture)
+    try { $drawing.CopyFromScreen($area.Location, [Drawing.Point]::Empty, $area.Size); $picture.Save("$out\$name.png") } catch { "no picture: $_" }
+}
+
+$feed = Invoke-RestMethod https://pasteflow.ai/downloads/latest-windows.json
+$new = "$($feed.version).$($feed.build)"
+"The website offers $new"
+curl.exe -sSfL -o old.exe https://github.com/benceabel69/pasteflow/releases/download/windows-v0.2.1/PasteFlow-Setup.exe
+$setup = Start-Process .\old.exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$out\install.log" -PassThru
+$null = $setup.Handle
+$null = $setup.WaitForExit(180000)
+Check "0.2.1 is installed: $(Installed), exit code $($setup.ExitCode)" ((Installed) -eq '0.2.1.4')
+Check 'It runs' (Until 30 { Get-Process PasteFlow -ErrorAction SilentlyContinue })
+# A new person's first window. Updates wait until it was closed.
+$closed = Until 60 { $app = Get-Process PasteFlow -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 }; $app -and $app.CloseMainWindow() }
+Check "The welcome was closed, after $closed s" ($null -ne $closed)
+Start-Sleep 2
+Set-Clipboard $sentence
+Check 'What is copied is kept' (Until 20 { IsKept $sentence })
+$took = Until 300 { (Installed) -eq $new -and (Get-Process PasteFlow -ErrorAction SilentlyContinue) }
+Check "It updated itself to $(Installed), after $took s" ($null -ne $took)
+Start-Sleep 15
+Check 'It runs, once' (@(Get-Process PasteFlow -ErrorAction SilentlyContinue).Count -eq 1)
+Check 'What was copied before is still there' (IsKept $sentence)
+Set-Clipboard 'Copied after the update 4822'
+Check 'It goes on keeping what is copied' (Until 20 { IsKept 'Copied after the update 4822' })
+$log = Get-Content "$data\logs\pasteflow.log" -ErrorAction SilentlyContinue
+Check 'No errors in its log' (-not ($log | Select-String ' ERROR ' -SimpleMatch))
+$log | Select-String 'update|start\]| ERROR | WARN ' | Select-Object -First 40 | ForEach-Object { "    $_" }
+Picture 'after-the-update'
+Copy-Item "$data\logs\*" $out -ErrorAction SilentlyContinue
+exit $failed
