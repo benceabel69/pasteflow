@@ -4,7 +4,7 @@ name: Windows probe
 on:
   push:
     branches: [windows-lab]
-    paths: [probe.ps1, prepare.ps1]
+    paths: [probe.ps1, prepare.ps1, probe.json]
 
 permissions:
   contents: write # only this may read a draft release
@@ -15,6 +15,7 @@ defaults:
 
 jobs:
   probe:
+    if: ${{ !contains(github.event.head_commit.message, 'again and again') }}
     runs-on: windows-11-arm
     timeout-minutes: 12
     steps:
@@ -60,3 +61,30 @@ jobs:
           path: windows/artifacts
           if-no-files-found: ignore
           retention-days: 3
+
+  # Some tests several times, to see whether they ever fail.
+  tests-again:
+    if: contains(github.event.head_commit.message, 'again and again')
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      PF_ARTIFACTS: ${{ github.workspace }}\windows\artifacts
+      PASTEFLOW_DEV: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $run = Get-Content probe.json | ConvertFrom-Json
+          curl.exe -sSfL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\build.zip" $run.asset
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Expand-Archive "$env:RUNNER_TEMP\build.zip" .
+      - run: |
+          $bad = 0
+          foreach ($round in 1..7) {
+            $said = dotnet test windows\tests\PasteFlow.Markup.Tests\bin\Release\net48\PasteFlow.Markup.Tests.dll --filter 'FullyQualifiedName~OnScreenTests' --logger 'console;verbosity=normal' 2>&1
+            if ($LASTEXITCODE -ne 0) { $bad++ }
+            "ROUND $round`: exit $LASTEXITCODE"
+            $said | Select-String -Pattern '^ *(Total tests|Passed:|Failed:)|No picture was taken|hidden|readable| Failed Paste' | ForEach-Object { "  $($_.Line.Trim())" }
+          }
+          "BAD ROUNDS: $bad"
