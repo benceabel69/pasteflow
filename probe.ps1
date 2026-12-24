@@ -1,10 +1,14 @@
-# An installed 0.2.1 has to update itself to the version on the real website, with nobody pressing anything.
+# After a release: an installed older version has to update itself from the real website, with nobody pressing anything.
+# How to run it: put it as probe.ps1 on the branch windows-lab of the public repo benceabel69/pasteflow (docs/WINDOWS.md).
+# The older version is OLD below. It takes about 7 minutes, because an update waits until nobody has used the PC for five.
+$OLD = '0.2.1.4'
 $out = Join-Path $PWD 'probe-out'
 New-Item -ItemType Directory -Force $out | Out-Null
 $exe = "$env:LOCALAPPDATA\Programs\PasteFlow\app\PasteFlow.exe"
 $data = "$env:LOCALAPPDATA\PasteFlow"
 $sentence = 'The sentence from before the update 4821'
 $failed = 0
+# Nothing found is $null. 0 means it was there at once, so ask for -ne $null, not for the number.
 function Check($name, $ok) { Write-Host "  $(if ($ok) { 'ok     ' } else { 'FAILED ' }) $name"; if (-not $ok) { $script:failed++ } }
 function Installed { (Get-Item $exe -ErrorAction SilentlyContinue).VersionInfo.FileVersion }
 function Until($seconds, $what) {
@@ -36,25 +40,25 @@ function Picture($name) {
 $feed = Invoke-RestMethod https://pasteflow.ai/downloads/latest-windows.json
 $new = "$($feed.version).$($feed.build)"
 "The website offers $new"
-curl.exe -sSfL -o old.exe https://github.com/benceabel69/pasteflow/releases/download/windows-v0.2.1/PasteFlow-Setup.exe
+curl.exe -sSfL -o old.exe "https://github.com/benceabel69/pasteflow/releases/download/windows-v$($OLD.Substring(0, $OLD.LastIndexOf('.')))/PasteFlow-Setup.exe"
 $setup = Start-Process .\old.exe -ArgumentList '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', "/LOG=$out\install.log" -PassThru
 $null = $setup.Handle
 $null = $setup.WaitForExit(180000)
-Check "0.2.1 is installed: $(Installed), exit code $($setup.ExitCode)" ((Installed) -eq '0.2.1.4')
-Check 'It runs' (Until 30 { Get-Process PasteFlow -ErrorAction SilentlyContinue })
+Check "The older version is installed: $(Installed), exit code $($setup.ExitCode)" ((Installed) -eq $OLD)
+Check 'It runs' ($null -ne (Until 30 { Get-Process PasteFlow -ErrorAction SilentlyContinue }))
 # A new person's first window. Updates wait until it was closed.
 $closed = Until 60 { $app = Get-Process PasteFlow -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 }; $app -and $app.CloseMainWindow() }
 Check "The welcome was closed, after $closed s" ($null -ne $closed)
 Start-Sleep 2
 Set-Clipboard $sentence
-Check 'What is copied is kept' (Until 20 { IsKept $sentence })
-$took = Until 300 { (Installed) -eq $new -and (Get-Process PasteFlow -ErrorAction SilentlyContinue) }
+Check 'What is copied is kept' ($null -ne (Until 20 { IsKept $sentence }))
+$took = Until 420 { (Installed) -eq $new -and (Get-Process PasteFlow -ErrorAction SilentlyContinue) }
 Check "It updated itself to $(Installed), after $took s" ($null -ne $took)
 Start-Sleep 15
 Check 'It runs, once' (@(Get-Process PasteFlow -ErrorAction SilentlyContinue).Count -eq 1)
 Check 'What was copied before is still there' (IsKept $sentence)
 Set-Clipboard 'Copied after the update 4822'
-Check 'It goes on keeping what is copied' (Until 20 { IsKept 'Copied after the update 4822' })
+Check 'It goes on keeping what is copied' ($null -ne (Until 20 { IsKept 'Copied after the update 4822' }))
 $log = Get-Content "$data\logs\pasteflow.log" -ErrorAction SilentlyContinue
 Check 'No errors in its log' (-not ($log | Select-String ' ERROR ' -SimpleMatch))
 $log | Select-String 'update|start\]| ERROR | WARN ' | Select-Object -First 40 | ForEach-Object { "    $_" }
