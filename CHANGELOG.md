@@ -19,6 +19,12 @@ PasteFlow updates itself, so you normally don't need to download these by hand.
 
 # Mac
 
+## 0.3.8 (24 December 2026)
+- Screenshots of apps you never save copies from stay out of PasteFlow too. While capture is paused, so do screenshot files and downloads.
+- Pasting the text of a blurred screenshot reads the blurred copy, so nothing hidden in the picture is left in the text.
+- Blur finds more in small print.
+- ⌘1 to ⌘9 also works in Saved.
+
 ## 0.3.7 (24 December 2026)
 - Return right after ⌘B waits until the blur is done, so the picture never leaves as it was. The same goes for copying, downloading and saving it.
 - Blur also finds phone and card numbers at the end of a sentence.
