@@ -33,6 +33,7 @@ jobs:
         include:
           # Server 2022 is from the time of Windows 10: the closest thing to it on GitHub.
           - { part: App, older: true }
+          - { part: Installer, older: true }
     steps:
       - uses: actions/checkout@v7
 
