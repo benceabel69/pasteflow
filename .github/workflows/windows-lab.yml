@@ -23,27 +23,27 @@ env:
 
 jobs:
   test:
-    name: ${{ matrix.part }}${{ matrix.older && ' on an older Windows' || '' }}${{ matrix.eleven && ' on Windows 11' || '' }}
-    runs-on: ${{ matrix.eleven && 'windows-11-arm' || matrix.older && 'windows-2022' || 'windows-latest' }}
-    timeout-minutes: ${{ matrix.eleven && 35 || 25 }}
+    name: ${{ matrix.part }}${{ matrix.windows == 'older' && ' on an older Windows' || matrix.windows == '11' && ' on Windows 11' || '' }}
+    runs-on: ${{ matrix.windows == '11' && 'windows-11-arm' || matrix.windows == 'older' && 'windows-2022' || 'windows-latest' }}
+    timeout-minutes: ${{ matrix.windows == '11' && 35 || 25 }}
     strategy:
       fail-fast: false
       matrix:
         part: [Parts, Installer, App]
-        older: [false]
+        windows: [newest]
         include:
           # Server 2022 is from the time of Windows 10: the closest thing to it on GitHub.
-          - { part: App, older: true }
-          - { part: Installer, older: true }
+          - { part: App, windows: older }
+          - { part: Installer, windows: older }
           # The Windows 11 people have, with its Notepad and Snipping Tool. Its processor is an Arm, so
           # PasteFlow runs translated there, as on a Surface or a Copilot+ PC, and everything takes longer.
-          - { part: App, eleven: true }
-          - { part: Installer, eleven: true }
+          - { part: App, windows: '11' }
+          - { part: Installer, windows: '11' }
     steps:
       - uses: actions/checkout@v7
 
       - name: Close what a new Windows 11 shows first
-        if: matrix.eleven
+        if: matrix.windows == '11'
         run: |
           # It asks about privacy, over the whole desktop. Nothing is accepted: its window is closed.
           New-Item 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE' -Force | Out-Null
@@ -146,7 +146,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.part }}${{ matrix.older && '-older-Windows' || '' }}${{ matrix.eleven && '-Windows-11' || '' }}
+          name: ${{ matrix.part }}${{ matrix.windows == 'older' && '-older-Windows' || matrix.windows == '11' && '-Windows-11' || '' }}
           path: windows/artifacts
           if-no-files-found: ignore
           retention-days: 3
