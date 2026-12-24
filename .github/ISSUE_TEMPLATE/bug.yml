@@ -1,0 +1,27 @@
+name: Something isn't working
+description: Tell us what happened and we'll look into it.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, and what happened instead? Please don't paste anything private from your clipboard.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: PasteFlow version
+      description: Settings › About
+      placeholder: 0.3.5
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version and Mac
+      placeholder: macOS 26.1, M2 MacBook Pro
+  - type: input
+    id: app
+    attributes:
+      label: Which app were you pasting into?
+      placeholder: Terminal, Slack, Chrome

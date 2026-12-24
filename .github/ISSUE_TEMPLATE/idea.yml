@@ -1,0 +1,11 @@
+name: Suggest a feature
+description: What would make PasteFlow more useful to you?
+labels: [enhancement]
+body:
+  - type: textarea
+    id: job
+    attributes:
+      label: What are you trying to do?
+      description: The task matters more than the solution. How do you do it today?
+    validations:
+      required: true
