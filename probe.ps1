@@ -82,7 +82,7 @@ $hash = [System.Security.Cryptography.SHA256]::HashData($der)
 $id = -join ($hash[0..15] | ForEach-Object { [char](97 + ($_ -shr 4)); [char](97 + ($_ -band 15)) })
 $extension = Join-Path $env:TEMP 'probe-extension'
 New-Item -ItemType Directory -Force $extension | Out-Null
-$manifest = @{ manifest_version = 3; name = 'Probe'; version = '1.0'; key = [Convert]::ToBase64String($der); permissions = @('clipboardWrite'); action = @{ default_popup = 'page.html' } }
+$manifest = @{ manifest_version = 3; name = 'Probe'; version = '1.0'; key = [Convert]::ToBase64String($der); permissions = @('clipboardWrite'); background = @{ service_worker = 'open.js' }; action = @{ default_popup = 'page.html' } }
 $manifest | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8NoBOM "$extension\manifest.json"
 $page = '<!doctype html><meta charset="utf-8"><title>probe page</title><textarea id="t" rows="12" cols="60">selected-words</textarea><script src="page.js"></script>'
 $script = @'
@@ -95,6 +95,8 @@ addEventListener('keydown', async e => {
 '@
 $page | Set-Content -Encoding utf8NoBOM "$extension\page.html"
 $script | Set-Content -Encoding utf8NoBOM "$extension\page.js"
+# It opens its page itself: named on the command line, the page would be asked for before the extension is there.
+'chrome.runtime.onInstalled.addListener(() => chrome.tabs.create({ url: "page.html" }));' | Set-Content -Encoding utf8NoBOM "$extension\open.js"
 $plain = Join-Path $env:TEMP 'probe-site'
 New-Item -ItemType Directory -Force $plain | Out-Null
 Copy-Item "$extension\page.html", "$extension\page.js" $plain
@@ -123,20 +125,9 @@ foreach ($program in $programs) {
   if (-not $exe) { Say "$($program.Name) isn't here"; continue }
   Say "== $($program.Name) $((Get-Item $exe).VersionInfo.ProductVersion)"
   $first = @('--no-first-run', '--no-default-browser-check', '--window-position=40,40', '--window-size=800,600', '--disable-features=DisableLoadExtensionCommandLineSwitch,msEdgeFirstRunExperience')
-  Start-Process $exe -ArgumentList ($first + "--user-data-dir=$env:TEMP\probe-$($program.Name)-1" + "file:///$($plain.Replace('\','/'))/page.html")
-  CopyIn $program.Name 'page'
-  Get-Process ([IO.Path]::GetFileNameWithoutExtension($exe)) -ErrorAction SilentlyContinue | Stop-Process -Force
-  Start-Sleep -Seconds 2
-  Start-Process $exe -ArgumentList ($first + "--user-data-dir=$env:TEMP\probe-$($program.Name)-2" + "--load-extension=$extension" + "chrome-extension://$id/page.html")
+  Start-Process $exe -ArgumentList ($first + "--user-data-dir=$env:TEMP\probe-$($program.Name)-2" + "--load-extension=$extension" + "about:blank")
   CopyIn $program.Name 'extension'
   Get-Process ([IO.Path]::GetFileNameWithoutExtension($exe)) -ErrorAction SilentlyContinue | Stop-Process -Force
   Start-Sleep -Seconds 2
-}
-$firefox = @("$env:ProgramFiles\Mozilla Firefox\firefox.exe", "${env:ProgramFiles(x86)}\Mozilla Firefox\firefox.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
-if ($firefox) {
-  Say "== firefox $((Get-Item $firefox).VersionInfo.ProductVersion)"
-  $profile = "$env:TEMP\probe-firefox"; New-Item -ItemType Directory -Force $profile | Out-Null
-  Start-Process $firefox -ArgumentList @('-no-remote', '-profile', $profile, '-width', '800', '-height', '600', "file:///$($plain.Replace('\','/'))/page.html")
-  CopyIn 'firefox' 'page'
 }
 Say 'done'
