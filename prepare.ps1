@@ -20,24 +20,21 @@ Start-Process notepad.exe
 Start-Sleep 5
 Get-Process Notepad -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 
-# The first screenshot asks whether the Snipping Tool may leave out Windows' border. No.
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms
-$element = [System.Windows.Automation.AutomationElement]
-function Find($where, $scope, $property, $value) {
-  $where.FindFirst($scope, [System.Windows.Automation.PropertyCondition]::new($property, $value))
-}
+# The first screenshot asks whether the Snipping Tool may leave out Windows' border. "No" has the keyboard already.
+Add-Type -AssemblyName System.Windows.Forms
+Add-Type -Namespace PasteFlow -Name Front -MemberDefinition @'
+[DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, System.Text.StringBuilder name, int size);
+public static string Class() { var name = new System.Text.StringBuilder(256); GetClassName(GetForegroundWindow(), name, 256); return name.ToString(); }
+'@
+$asked = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\graphicsCaptureWithoutBorder\Microsoft.ScreenSketch_8wekyb3d8bbwe'
 Start-Process ms-screenclip:
-$answer = $null
-foreach ($try in 1..30) {
+foreach ($try in 1..40) {
   Start-Sleep -Milliseconds 500
-  $question = Find $element::RootElement Children $element::ClassNameProperty 'Shell_SystemDialog'
-  if ($question -and ($answer = Find $question Descendants $element::NameProperty 'No')) { break }
+  if ([PasteFlow.Front]::Class() -eq 'Shell_SystemDialog') { Start-Sleep 1; [System.Windows.Forms.SendKeys]::SendWait(' '); Start-Sleep 2; break }
 }
-if ($answer) {
-  "It asked: $($question.Current.Name)"
-  $answer.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke()
-  Start-Sleep 2
-} else { 'The Snipping Tool asked nothing.' }
+"The Snipping Tool may leave out the border: $((Get-ItemProperty $asked -ErrorAction SilentlyContinue).Value)"
 [System.Windows.Forms.SendKeys]::SendWait('{ESC}') # closes the screenshot that was started for this
 Start-Sleep 1
+"In front: $([PasteFlow.Front]::Class())"
 exit 0
