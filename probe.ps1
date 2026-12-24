@@ -26,6 +26,7 @@ public static class Probe {
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr w, out uint pid);
   public static string Front() { var w = GetForegroundWindow(); var c = new StringBuilder(200); var t = new StringBuilder(300); GetClassName(w, c, 200); GetWindowText(w, t, 300); uint pid; GetWindowThreadProcessId(w, out pid); return c + " \u201C" + t + "\u201D process " + pid; }
   public static void Click(int x, int y) { SetCursorPos(x, y); Thread.Sleep(40); mouse_event(2, 0, 0, 0, IntPtr.Zero); Thread.Sleep(30); mouse_event(4, 0, 0, 0, IntPtr.Zero); Thread.Sleep(200); }
+  public static void Drag(int x, int y, int toX, int toY) { SetCursorPos(x, y); Thread.Sleep(150); mouse_event(2, 0, 0, 0, IntPtr.Zero); for (int i = 1; i <= 10; i++) { SetCursorPos(x + (toX - x) * i / 10, y + (toY - y) * i / 10); mouse_event(1, 1, 0, 0, IntPtr.Zero); Thread.Sleep(25); } mouse_event(4, 0, 0, 0, IntPtr.Zero); }
   static void Send(ushort key, uint flags) { var i = new Input[1]; i[0].Type = 1; i[0].Data.Key.Key = key; i[0].Data.Key.Scan = (ushort)MapVirtualKey(key, 0); i[0].Data.Key.Flags = flags; if (SendInput(1, i, Marshal.SizeOf(typeof(Input))) != 1) throw new Exception("refused " + Marshal.GetLastWin32Error()); }
   public static void Chord(int hold, params ushort[] keys) { foreach (var k in keys) { Send(k, 0); Thread.Sleep(hold); } Thread.Sleep(hold); for (int i = keys.Length - 1; i >= 0; i--) { Send(keys[i], 2); Thread.Sleep(10); } }
   public static void Type(string text, int hold) { foreach (char c in text) { short s = VkKeyScan(c); var k = (ushort)(s & 0xFF); if ((s & 0x100) != 0) Chord(hold, 0xA0, k); else Chord(hold, k); } }
@@ -41,10 +42,21 @@ function Shot($name) {
 }
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 
-Say "== What could start WSL"
-Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { ($_.Actions | ForEach-Object { "$($_.Execute) $($_.Arguments)" }) -match 'wsl|bash|docker|ubuntu' } | ForEach-Object { Say "task $($_.TaskPath)$($_.TaskName): $(($_.Actions | ForEach-Object { "$($_.Execute) $($_.Arguments)" }) -join ' | ')" }
-Get-CimInstance Win32_StartupCommand | ForEach-Object { Say "startup: $($_.Name) = $($_.Command)" }
-Get-Service | Where-Object { $_.Name -match 'wsl|lxss|docker|vmcompute' } | ForEach-Object { Say "service $($_.Name): $($_.Status)" }
+Say "== Getting the machine ready"
+# Something on it asks for WSL every minute or two, and Windows answers with a window that wants to install it.
+$no = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe'
+New-Item $no -Force | Out-Null
+Set-ItemProperty $no Debugger "$env:SystemRoot\System32\systray.exe"
+New-Item 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE' -Force | Out-Null
+Set-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE' DisablePrivacyExperience 1 -Type DWord
+Get-Process WWAHost, wsl, wslhost -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+$store = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore'
+function Consents($when) {
+  Get-ChildItem "$store\graphicsCapture*" -Recurse -ErrorAction SilentlyContinue | ForEach-Object { Say "$when $($_.Name.Replace('HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\', '')) = $($_.GetValue('Value'))" }
+}
+Consents 'before:'
+Get-AppxPackage *ScreenSketch* | ForEach-Object { Say "Snipping Tool: $($_.PackageFamilyName) $($_.Version)" }
+Start-Sleep 2
 
 Say "== Processes with their parents"
 $known = @{}
@@ -88,7 +100,25 @@ foreach ($round in 1..12) {
   Say "round $round, keys held $hold ms: $(if ($got -ceq $text) { 'right' } else { "WRONG <$got>" }) (in front: $front)"
   if ($got -cne $text) { Shot "wrong-$round" }
 }
-foreach ($i in 1..20) { Watch; Start-Sleep 3 }
+Say "== A screenshot with Win+Shift+S"
+foreach ($allowed in $false, $true) {
+  if ($allowed) {
+    New-Item "$store\graphicsCaptureWithoutBorder\Microsoft.ScreenSketch_8wekyb3d8bbwe" -Force | Out-Null
+    Set-ItemProperty "$store\graphicsCaptureWithoutBorder\Microsoft.ScreenSketch_8wekyb3d8bbwe" Value Allow
+  }
+  [Probe]::Chord(40, [uint16[]](0x5B, 0xA0, 0x53))
+  Start-Sleep 4
+  Say "allowed beforehand: $allowed; in front: $([Probe]::Front())"
+  [Probe]::Drag(300, 300, 700, 500)
+  foreach ($i in 1..5) { Start-Sleep 2; Say "after $($i * 2) s in front: $([Probe]::Front())" }
+  Shot "snip-$allowed"
+  Consents 'after:'
+  [Probe]::Chord(40, [uint16[]](0x1B))
+  Start-Sleep 2
+  Say "after Esc in front: $([Probe]::Front())"
+  Consents 'after Esc:'
+}
+foreach ($i in 1..6) { Watch; Start-Sleep 3 }
 Shot 'end'
 Say "in front: $([Probe]::Front())"
 exit 0
