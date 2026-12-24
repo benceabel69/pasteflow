@@ -1,12 +1,11 @@
-# One question about GitHub's Windows 11 machine, without PasteFlow: does its Notepad lose letters when keys come fast,
-# and does it matter whether another program listens to the keyboard, as hotkey tools do?
+# One question about real browsers on Windows 11, without PasteFlow: what do Edge, Chrome and Firefox write next to a copy,
+# and is an extension's own page named there? The extension is made here, for this test only.
 $out = Join-Path $PWD 'probe-out'
 New-Item -ItemType Directory -Force $out | Out-Null
 
-Add-Type -ReferencedAssemblies System.Drawing.Common, System.Drawing.Primitives, System.Windows.Forms, System.Windows.Forms.Primitives, System.Console, System.Collections, System.Threading, System.Threading.Thread, System.Linq, System.ComponentModel.Primitives -TypeDefinition @'
+Add-Type -ReferencedAssemblies System.Collections, System.Threading, System.Threading.Thread, System.Linq, System.ComponentModel.Primitives -TypeDefinition @'
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
@@ -15,115 +14,129 @@ public static class Probe {
   [StructLayout(LayoutKind.Explicit, Size = 32)] public struct Data { [FieldOffset(0)] public KeyInput Key; }
   [StructLayout(LayoutKind.Sequential)] public struct Input { public uint Type; public Data Data; }
   [StructLayout(LayoutKind.Sequential)] public struct Rect { public int Left, Top, Right, Bottom; }
-  [StructLayout(LayoutKind.Sequential)] public struct Msg { public IntPtr W; public uint M; public IntPtr A; public IntPtr B; public uint T; public int X, Y; public uint P; }
   [DllImport("user32.dll", SetLastError = true)] static extern uint SendInput(uint n, Input[] inputs, int size);
   [DllImport("user32.dll")] static extern uint MapVirtualKey(uint code, uint type);
-  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern short VkKeyScan(char c);
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr w);
   [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr w, out Rect r);
-  [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr w, IntPtr after, int x, int y, int cx, int cy, uint flags);
   [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] static extern void mouse_event(uint flags, int x, int y, uint data, IntPtr extra);
-  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr w, StringBuilder s, int n);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr w, StringBuilder s, int n);
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr w);
   delegate bool Found(IntPtr w, IntPtr l);
   [DllImport("user32.dll")] static extern bool EnumWindows(Found f, IntPtr l);
-  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr p, Found f, IntPtr l);
-  [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SendMessageW")] static extern IntPtr SendMessage(IntPtr w, uint m, IntPtr a, StringBuilder b);
-  delegate IntPtr Hook(int code, IntPtr a, IntPtr b);
-  [DllImport("user32.dll", SetLastError = true)] static extern IntPtr SetWindowsHookEx(int id, Hook h, IntPtr module, uint thread);
-  [DllImport("user32.dll")] static extern bool UnhookWindowsHookEx(IntPtr h);
-  [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr h, int code, IntPtr a, IntPtr b);
-  [DllImport("user32.dll")] static extern int GetMessage(out Msg m, IntPtr w, uint a, uint b);
-  [DllImport("user32.dll")] static extern bool PostThreadMessage(uint t, uint m, IntPtr a, IntPtr b);
-  [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
-  [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetModuleHandle(string n);
+  [DllImport("user32.dll", SetLastError = true)] static extern bool OpenClipboard(IntPtr w);
+  [DllImport("user32.dll")] static extern bool CloseClipboard();
+  [DllImport("user32.dll")] static extern bool EmptyClipboard();
+  [DllImport("user32.dll")] static extern uint EnumClipboardFormats(uint f);
+  [DllImport("user32.dll")] public static extern uint GetClipboardSequenceNumber();
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClipboardFormatName(uint f, StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern IntPtr GetClipboardData(uint f);
+  [DllImport("kernel32.dll")] static extern IntPtr GlobalLock(IntPtr m);
+  [DllImport("kernel32.dll")] static extern bool GlobalUnlock(IntPtr m);
+  [DllImport("kernel32.dll")] static extern UIntPtr GlobalSize(IntPtr m);
 
-  static string ClassOf(IntPtr w) { var c = new StringBuilder(200); GetClassName(w, c, 200); return c.ToString(); }
-  public static string Front() { var w = GetForegroundWindow(); var t = new StringBuilder(300); GetWindowText(w, t, 300); return t + " (" + ClassOf(w) + ")"; }
-  public static IntPtr Notepad() { IntPtr n = IntPtr.Zero; EnumWindows((w, l) => { if (ClassOf(w) == "Notepad" && IsWindowVisible(w)) { n = w; return false; } return true; }, IntPtr.Zero); return n; }
-  public static IntPtr Field() { IntPtr f = IntPtr.Zero; EnumChildWindows(Notepad(), (w, l) => { var c = ClassOf(w); if (c == "Edit" || c == "RichEditD2DPT") { f = w; return false; } return true; }, IntPtr.Zero); return f; }
-  public static string FieldClass() { var f = Field(); return f == IntPtr.Zero ? "" : ClassOf(f); }
-  public static string Text() { var t = new StringBuilder(8192); SendMessage(Field(), 0xD, new IntPtr(t.Capacity), t); return t.ToString(); }
-  public static void Place() { SetWindowPos(Notepad(), IntPtr.Zero, 540, 380, 440, 300, 4); }
-  public static void Click(int x, int y) { SetCursorPos(x, y); Thread.Sleep(40); mouse_event(2, 0, 0, 0, IntPtr.Zero); Thread.Sleep(30); mouse_event(4, 0, 0, 0, IntPtr.Zero); Thread.Sleep(150); }
-
-  static Input Key(ushort key, bool up) { var i = new Input(); i.Type = 1; i.Data.Key.Key = key; i.Data.Key.Scan = (ushort)MapVirtualKey(key, 0); i.Data.Key.Flags = (up ? 2u : 0) | (key == 0x2E ? 1u : 0); return i; }
-  static void Send(params Input[] all) { if (SendInput((uint)all.Length, all, Marshal.SizeOf(typeof(Input))) != all.Length) throw new Exception("refused " + Marshal.GetLastWin32Error()); }
-  public static void Chord(params ushort[] keys) { foreach (var k in keys) { Send(Key(k, false)); Thread.Sleep(18); } Thread.Sleep(18); for (int i = keys.Length - 1; i >= 0; i--) { Send(Key(keys[i], true)); Thread.Sleep(10); } }
-  static void Type(string text) { foreach (char c in text) { short s = VkKeyScan(c); var k = (ushort)(s & 0xFF); if ((s & 0x100) != 0) Chord(0xA0, k); else Chord(k); } }
-  static void AtOnce(string word) { var all = new List<Input>(); foreach (char c in word) { all.Add(Key(char.ToUpperInvariant(c), false)); all.Add(Key(char.ToUpperInvariant(c), true)); } Send(all.ToArray()); }
-
-  public static string Sentences(bool withBatches) {
-    const string sentence = "Written in Notepad by Zoe, line 7. ", word = "abcdefghijklmnopqrstuvwxyz ";
-    var expected = new StringBuilder();
-    for (int i = 0; i < 6; i++) { expected.Append(sentence); Type(sentence); if (withBatches) { expected.Append(word); AtOnce(word); } }
-    return expected.ToString();
+  public static string TitleOf(IntPtr w) { var t = new StringBuilder(300); GetWindowText(w, t, 300); return t.ToString(); }
+  public static IntPtr WindowWith(string words) { IntPtr n = IntPtr.Zero; EnumWindows((w, l) => { if (IsWindowVisible(w) && TitleOf(w).Contains(words)) { n = w; return false; } return true; }, IntPtr.Zero); return n; }
+  public static string AllTitles() { var all = new List<string>(); EnumWindows((w, l) => { if (IsWindowVisible(w) && TitleOf(w).Length > 0) all.Add(TitleOf(w)); return true; }, IntPtr.Zero); return string.Join(" | ", all); }
+  public static void ClickInto(IntPtr w) { Rect r; GetWindowRect(w, out r); SetCursorPos((r.Left + r.Right) / 2, r.Bottom - 60); Thread.Sleep(40); mouse_event(2, 0, 0, 0, IntPtr.Zero); Thread.Sleep(30); mouse_event(4, 0, 0, 0, IntPtr.Zero); Thread.Sleep(250); }
+  static void Send(ushort key, bool up) { var i = new Input[1]; i[0].Type = 1; i[0].Data.Key.Key = key; i[0].Data.Key.Scan = (ushort)MapVirtualKey(key, 0); i[0].Data.Key.Flags = up ? 2u : 0; SendInput(1, i, Marshal.SizeOf(typeof(Input))); }
+  public static void Chord(params ushort[] keys) { foreach (var k in keys) { Send(k, false); Thread.Sleep(30); } Thread.Sleep(30); for (int i = keys.Length - 1; i >= 0; i--) { Send(keys[i], true); Thread.Sleep(20); } }
+  static bool Open() { for (int i = 0; i < 40; i++) { if (OpenClipboard(IntPtr.Zero)) return true; Thread.Sleep(25); } return false; }
+  public static void Clear() { if (Open()) { EmptyClipboard(); CloseClipboard(); } }
+  public static string Dump() {
+    if (!Open()) return "the clipboard doesn't open";
+    var text = new StringBuilder();
+    try {
+      for (uint f = EnumClipboardFormats(0); f != 0; f = EnumClipboardFormats(f)) {
+        var name = new StringBuilder(200); GetClipboardFormatName(f, name, 200);
+        text.Append("\n    ").Append(f).Append(' ').Append(name);
+        bool isSource = name.ToString().IndexOf("source", StringComparison.OrdinalIgnoreCase) >= 0, isText = f == 13;
+        if (!isSource && !isText) continue;
+        var m = GetClipboardData(f); if (m == IntPtr.Zero) { text.Append(" = nothing"); continue; }
+        int size = (int)Math.Min(300, (long)GlobalSize(m)); var bytes = new byte[size]; var p = GlobalLock(m); Marshal.Copy(p, bytes, 0, size); GlobalUnlock(m);
+        text.Append(" = [").Append((isText ? Encoding.Unicode : Encoding.UTF8).GetString(bytes).Replace("\0", "<0>")).Append("] bytes ").Append(BitConverter.ToString(bytes, 0, Math.Min(12, size)));
+      }
+    } finally { CloseClipboard(); }
+    return text.ToString();
   }
-  public static bool Empty() {
-    Chord(0xA2, (ushort)'A'); Chord(0x2E);
-    for (int i = 0; i < 80; i++) { if (Text().Length == 0) return true; Thread.Sleep(25); }
-    return false;
-  }
-  public static string Compare(string expected) {
-    string got = "";
-    for (int i = 0; i < 100; i++) { got = Text(); if (got == expected) return null; Thread.Sleep(40); }
-    int at = 0; while (at < got.Length && at < expected.Length && got[at] == expected[at]) at++;
-    return got.Length + " characters instead of " + expected.Length + ", different from place " + at + " on: [" + got.Substring(at, Math.Min(70, got.Length - at)) + "] instead of [" + expected.Substring(at, Math.Min(70, expected.Length - at)) + "]";
-  }
-
-  // A program that only listens: it passes every key on, after the given time.
-  static Hook _hook; static uint _thread; static double _wait; public static int Heard; public static double Longest;
-  public static void Listen(double milliseconds) {
-    _wait = milliseconds; Heard = 0; var ready = new ManualResetEvent(false);
-    var t = new Thread(() => {
-      _thread = GetCurrentThreadId(); IntPtr h = IntPtr.Zero;
-      _hook = (code, a, b) => { var clock = Stopwatch.StartNew(); Heard++; while (clock.Elapsed.TotalMilliseconds < _wait) { } return CallNextHookEx(h, code, a, b); };
-      h = SetWindowsHookEx(13, _hook, GetModuleHandle(null), 0); if (h == IntPtr.Zero) throw new Exception("no hook " + Marshal.GetLastWin32Error());
-      ready.Set(); Msg m; while (GetMessage(out m, IntPtr.Zero, 0, 0) > 0) { } UnhookWindowsHookEx(h);
-    });
-    t.IsBackground = true; t.Priority = ThreadPriority.Highest; t.Start(); ready.WaitOne(5000);
-  }
-  public static void StopListening() { PostThreadMessage(_thread, 0x12, IntPtr.Zero, IntPtr.Zero); Thread.Sleep(200); }
 }
 '@
 
 function Say($text) { $line = "$((Get-Date).ToString('HH:mm:ss.fff')) $text"; Write-Host $line; Add-Content "$out\log.txt" $line }
+function Shot($name) {
+  $size = [System.Windows.Forms.SystemInformation]::VirtualScreen
+  $picture = [System.Drawing.Bitmap]::new($size.Width, $size.Height)
+  $g = [System.Drawing.Graphics]::FromImage($picture); $g.CopyFromScreen(0, 0, 0, 0, $picture.Size); $g.Dispose()
+  $picture.Save("$out\$name.png"); $picture.Dispose()
+}
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 
-Say "== Getting the machine ready"
+Say '== Getting the machine ready'
 ./prepare.ps1 | ForEach-Object { Say "prepare: $_" }
 
-Start-Process notepad.exe
-$clock = [System.Diagnostics.Stopwatch]::StartNew()
-while ([Probe]::FieldClass() -eq '' -and $clock.Elapsed.TotalSeconds -lt 20) { Start-Sleep -Milliseconds 100 }
-Say "Notepad's field after $([int]$clock.Elapsed.TotalMilliseconds) ms: $([Probe]::FieldClass())"
-[Probe]::Place(); Start-Sleep -Milliseconds 800
-[Probe]::Click(700, 560)
-Say "in front: $([Probe]::Front())"
-Start-Sleep -Seconds 3
+# An extension with a page of its own. Its id comes from a key made here.
+$rsa = [System.Security.Cryptography.RSA]::Create(2048)
+$der = $rsa.ExportSubjectPublicKeyInfo()
+$hash = [System.Security.Cryptography.SHA256]::HashData($der)
+$id = -join ($hash[0..15] | ForEach-Object { [char](97 + ($_ -shr 4)); [char](97 + ($_ -band 15)) })
+$extension = Join-Path $env:TEMP 'probe-extension'
+New-Item -ItemType Directory -Force $extension | Out-Null
+$manifest = @{ manifest_version = 3; name = 'Probe'; version = '1.0'; key = [Convert]::ToBase64String($der); permissions = @('clipboardWrite'); action = @{ default_popup = 'page.html' } }
+$manifest | ConvertTo-Json -Depth 4 | Set-Content -Encoding utf8NoBOM "$extension\manifest.json"
+$page = '<!doctype html><meta charset="utf-8"><title>probe page</title><textarea id="t" rows="12" cols="60">selected-words</textarea><script src="page.js"></script>'
+$script = @'
+const t = document.getElementById('t');
+const ready = () => { t.focus(); t.select(); };
+ready(); addEventListener('load', ready); addEventListener('focus', ready); addEventListener('click', ready);
+addEventListener('keydown', async e => {
+  if (e.key === 'F8') { e.preventDefault(); try { await navigator.clipboard.writeText('written-by-script'); document.title = 'probe page wrote'; } catch (x) { document.title = 'probe page ' + x.name; } }
+});
+'@
+$page | Set-Content -Encoding utf8NoBOM "$extension\page.html"
+$script | Set-Content -Encoding utf8NoBOM "$extension\page.js"
+$plain = Join-Path $env:TEMP 'probe-site'
+New-Item -ItemType Directory -Force $plain | Out-Null
+Copy-Item "$extension\page.html", "$extension\page.js" $plain
+Say "the extension's id: $id"
 
-$pairs = @(
-  @{ Name = 'nobody listens';                Wait = -1 },
-  @{ Name = 'a program listens, 0 ms';       Wait = 0 },
-  @{ Name = 'a program listens, 2 ms';       Wait = 2 }
-)
-for ($round = 1; $round -le 3; $round++) {
-  foreach ($pair in $pairs) {
-    if ($pair.Wait -ge 0) { [Probe]::Listen($pair.Wait) }
-    foreach ($batches in $false, $true) {
-      if (-not [Probe]::Empty()) { Say "it doesn't get empty: $([Probe]::Text().Length) characters, in front: $([Probe]::Front())"; [Probe]::Click(700, 560) }
-      $expected = [Probe]::Sentences($batches)
-      $wrong = [Probe]::Compare($expected)
-      Say ("round {0}, {1}, {2}: {3}" -f $round, $pair.Name, $(if ($batches) { 'with bursts' } else { 'typed only' }), $(if ($wrong) { "WRONG $wrong" } else { 'right' }))
-    }
-    if ($pair.Wait -ge 0) { [Probe]::StopListening(); Say "  heard $([Probe]::Heard) key events" }
-  }
+function CopyIn($name, $what) {
+  $clock = [System.Diagnostics.Stopwatch]::StartNew()
+  while (($window = [Probe]::WindowWith('probe page')) -eq [IntPtr]::Zero -and $clock.Elapsed.TotalSeconds -lt 40) { Start-Sleep -Milliseconds 200 }
+  if ($window -eq [IntPtr]::Zero) { Say "$name, ${what}: the page never came. Windows: $([Probe]::AllTitles())"; Shot "$name-$what-missing"; return }
+  Start-Sleep -Seconds 2
+  [Probe]::ClickInto($window); Start-Sleep -Milliseconds 400
+  Shot "$name-$what"
+  [Probe]::Clear(); $before = [Probe]::GetClipboardSequenceNumber()
+  [Probe]::Chord(0xA2, 0x41); [Probe]::Chord(0xA2, 0x43); Start-Sleep -Milliseconds 900
+  Say "$name, $what, Ctrl+C (changed: $([Probe]::GetClipboardSequenceNumber() -ne $before)):$([Probe]::Dump())"
+  [Probe]::Clear(); [Probe]::Chord(0x77); Start-Sleep -Milliseconds 1200
+  Say "$name, $what, written by a script ($([Probe]::TitleOf($window))):$([Probe]::Dump())"
 }
-$size = [System.Windows.Forms.SystemInformation]::VirtualScreen
-$picture = [System.Drawing.Bitmap]::new($size.Width, $size.Height)
-$g = [System.Drawing.Graphics]::FromImage($picture); $g.CopyFromScreen(0, 0, 0, 0, $picture.Size); $g.Dispose()
-$picture.Save("$out\end.png"); $picture.Dispose()
-Say "done"
+
+$programs = @(
+  @{ Name = 'edge';   Path = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") },
+  @{ Name = 'chrome'; Path = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe") }
+)
+foreach ($program in $programs) {
+  $exe = $program.Path | Where-Object { Test-Path $_ } | Select-Object -First 1
+  if (-not $exe) { Say "$($program.Name) isn't here"; continue }
+  Say "== $($program.Name) $((Get-Item $exe).VersionInfo.ProductVersion)"
+  $first = @('--no-first-run', '--no-default-browser-check', '--window-position=40,40', '--window-size=800,600', '--disable-features=DisableLoadExtensionCommandLineSwitch,msEdgeFirstRunExperience')
+  Start-Process $exe -ArgumentList ($first + "--user-data-dir=$env:TEMP\probe-$($program.Name)-1" + "file:///$($plain.Replace('\','/'))/page.html")
+  CopyIn $program.Name 'page'
+  Get-Process ([IO.Path]::GetFileNameWithoutExtension($exe)) -ErrorAction SilentlyContinue | Stop-Process -Force
+  Start-Sleep -Seconds 2
+  Start-Process $exe -ArgumentList ($first + "--user-data-dir=$env:TEMP\probe-$($program.Name)-2" + "--load-extension=$extension" + "chrome-extension://$id/page.html")
+  CopyIn $program.Name 'extension'
+  Get-Process ([IO.Path]::GetFileNameWithoutExtension($exe)) -ErrorAction SilentlyContinue | Stop-Process -Force
+  Start-Sleep -Seconds 2
+}
+$firefox = @("$env:ProgramFiles\Mozilla Firefox\firefox.exe", "${env:ProgramFiles(x86)}\Mozilla Firefox\firefox.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+if ($firefox) {
+  Say "== firefox $((Get-Item $firefox).VersionInfo.ProductVersion)"
+  $profile = "$env:TEMP\probe-firefox"; New-Item -ItemType Directory -Force $profile | Out-Null
+  Start-Process $firefox -ArgumentList @('-no-remote', '-profile', $profile, '-width', '800', '-height', '600', "file:///$($plain.Replace('\','/'))/page.html")
+  CopyIn 'firefox' 'page'
+}
+Say 'done'
