@@ -2,6 +2,7 @@ name: Claude Code plugin
 
 on:
   push:
+    branches: [main] # not for the tags of the app's releases
     paths: ["plugins/**", ".claude-plugin/**", "tests/**", ".github/workflows/plugin.yml"]
   pull_request:
   workflow_dispatch:
