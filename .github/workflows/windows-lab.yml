@@ -22,13 +22,17 @@ env:
 
 jobs:
   test:
-    name: ${{ matrix.part }}
-    runs-on: windows-latest
+    name: ${{ matrix.part }}${{ matrix.older && ' on an older Windows' || '' }}
+    runs-on: ${{ matrix.older && 'windows-2022' || 'windows-latest' }}
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
         part: [Parts, Installer, App]
+        older: [false]
+        include:
+          # Server 2022 is from the time of Windows 10: the closest thing to it on GitHub.
+          - { part: App, older: true }
     steps:
       - uses: actions/checkout@v7
 
@@ -108,7 +112,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.part }}
+          name: ${{ matrix.part }}${{ matrix.older && '-older-Windows' || '' }}
           path: windows/artifacts
           if-no-files-found: ignore
           retention-days: 3
