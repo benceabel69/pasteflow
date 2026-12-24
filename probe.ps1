@@ -106,7 +106,9 @@ function CopyIn($name, $what) {
   $clock = [System.Diagnostics.Stopwatch]::StartNew()
   while (($window = [Probe]::WindowWith('probe page')) -eq [IntPtr]::Zero -and $clock.Elapsed.TotalSeconds -lt 40) { Start-Sleep -Milliseconds 200 }
   if ($window -eq [IntPtr]::Zero) { Say "$name, ${what}: the page never came. Windows: $([Probe]::AllTitles())"; Shot "$name-$what-missing"; return }
-  Start-Sleep -Seconds 2
+  Start-Sleep -Seconds 3
+  # Edge's note about extensions from a folder has the keys. Esc closes it.
+  [Probe]::Chord(0x1B); Start-Sleep -Milliseconds 600
   [Probe]::ClickInto($window); Start-Sleep -Milliseconds 400
   Shot "$name-$what"
   [Probe]::Clear(); $before = [Probe]::GetClipboardSequenceNumber()
@@ -117,8 +119,7 @@ function CopyIn($name, $what) {
 }
 
 $programs = @(
-  @{ Name = 'edge';   Path = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") },
-  @{ Name = 'chrome'; Path = @("$env:ProgramFiles\Google\Chrome\Application\chrome.exe", "${env:ProgramFiles(x86)}\Google\Chrome\Application\chrome.exe") }
+  @{ Name = 'edge';   Path = @("${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe", "$env:ProgramFiles\Microsoft\Edge\Application\msedge.exe") }
 )
 foreach ($program in $programs) {
   $exe = $program.Path | Where-Object { Test-Path $_ } | Select-Object -First 1
