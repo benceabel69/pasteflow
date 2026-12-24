@@ -18,8 +18,8 @@ picture() { # file, minutes ago
   minutes_ago "$1" "$2"
 }
 paths() { cut -f2; }
-opens() { # the path must be a real picture
-  if [ -s "$1" ] && head -c 4 "$1" | grep -q PNG; then echo yes; else echo "no: $1"; fi
+opens() { # the path must be a real picture. Byte by byte: grep on a Mac gives up on a PNG's first one otherwise.
+  if [ -s "$1" ] && head -c 4 "$1" | LC_ALL=C grep -q PNG; then echo yes; else echo "no: $1"; fi
 }
 
 # A folder of its own.
