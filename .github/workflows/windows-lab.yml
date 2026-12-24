@@ -23,9 +23,9 @@ env:
 
 jobs:
   test:
-    name: ${{ matrix.part }}${{ matrix.older && ' on an older Windows' || '' }}
-    runs-on: ${{ matrix.older && 'windows-2022' || 'windows-latest' }}
-    timeout-minutes: 20
+    name: ${{ matrix.part }}${{ matrix.older && ' on an older Windows' || '' }}${{ matrix.eleven && ' on Windows 11' || '' }}
+    runs-on: ${{ matrix.eleven && 'windows-11-arm' || matrix.older && 'windows-2022' || 'windows-latest' }}
+    timeout-minutes: ${{ matrix.eleven && 35 || 25 }}
     strategy:
       fail-fast: false
       matrix:
@@ -35,8 +35,22 @@ jobs:
           # Server 2022 is from the time of Windows 10: the closest thing to it on GitHub.
           - { part: App, older: true }
           - { part: Installer, older: true }
+          # The Windows 11 people have, with its Notepad and Snipping Tool. Its processor is an Arm, so
+          # PasteFlow runs translated there, as on a Surface or a Copilot+ PC, and everything takes longer.
+          - { part: App, eleven: true }
+          - { part: Installer, eleven: true }
     steps:
       - uses: actions/checkout@v7
+
+      - name: Close what a new Windows 11 shows first
+        if: matrix.eleven
+        run: |
+          # It asks about privacy, over the whole desktop. Nothing is accepted: its window is closed.
+          New-Item 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE' -Force | Out-Null
+          Set-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE' DisablePrivacyExperience 1 -Type DWord
+          Get-Process WWAHost, wsl, wslhost -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          Get-CimInstance Win32_OperatingSystem | ForEach-Object { "$($_.Caption) $($_.Version), $($_.OSArchitecture)" }
+          exit 0
 
       - name: Get the build
         env:
@@ -132,7 +146,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: ${{ matrix.part }}${{ matrix.older && '-older-Windows' || '' }}
+          name: ${{ matrix.part }}${{ matrix.older && '-older-Windows' || '' }}${{ matrix.eleven && '-Windows-11' || '' }}
           path: windows/artifacts
           if-no-files-found: ignore
           retention-days: 3
