@@ -1,84 +1,87 @@
-# One question about PowerToys on Windows 11, without PasteFlow: its Find My Mouse opens with two taps of the left Ctrl key.
-# Is that on from the start, is the right key free, and does any other key right behind the second tap end it at once?
+# How does PasteFlow look with the effects of Windows 11: round corners, a shadow and a background one can see through?
+# These machines have no graphics card, and Windows leaves the effects out then. One value in the registry forces them.
 $out = Join-Path $PWD 'probe-out'
 New-Item -ItemType Directory -Force $out | Out-Null
 ./prepare.ps1
+Get-CimInstance Win32_VideoController | ForEach-Object { "graphics: $($_.Name) $($_.DriverVersion) $($_.CurrentHorizontalResolution)x$($_.CurrentVerticalResolution)" }
 
 Add-Type -AssemblyName System.Drawing, System.Windows.Forms
 Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 using System.Threading;
-public static class Taps {
+public static class Hands {
   [StructLayout(LayoutKind.Sequential)] public struct KeyInput { public ushort Key; public ushort Scan; public uint Flags; public uint Time; public IntPtr Extra; }
   [StructLayout(LayoutKind.Explicit, Size = 32)] public struct Data { [FieldOffset(0)] public KeyInput Key; }
   [StructLayout(LayoutKind.Sequential)] public struct Input { public uint Type; public Data Data; }
   [DllImport("user32.dll", SetLastError = true)] static extern uint SendInput(uint n, Input[] inputs, int size);
+  [DllImport("user32.dll")] static extern uint MapVirtualKey(uint code, uint type);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern bool SetProcessDpiAwarenessContext(IntPtr context);
   static void Send(ushort key, bool up) {
-    var i = new Input[1]; i[0].Type = 1; i[0].Data.Key.Key = key;
-    i[0].Data.Key.Scan = (ushort)(key == 0xA2 || key == 0xA3 ? 0x1D : 0);
-    i[0].Data.Key.Flags = (up ? 2u : 0) | (key == 0xA3 ? 1u : 0);
+    var i = new Input[1]; i[0].Type = 1; i[0].Data.Key.Key = key; i[0].Data.Key.Scan = (ushort)MapVirtualKey(key, 0); i[0].Data.Key.Flags = up ? 2u : 0;
     SendInput(1, i, Marshal.SizeOf(typeof(Input)));
   }
-  public static void Tap(ushort key) { Send(key, false); Thread.Sleep(40); Send(key, true); }
-  public static void Twice(ushort ctrl, ushort behind) {
-    Send(ctrl, false); Thread.Sleep(60); Send(ctrl, true); Thread.Sleep(90);
-    Send(ctrl, false); if (behind != 0) { Send(behind, false); Send(behind, true); }
-    Thread.Sleep(60); Send(ctrl, true);
-  }
+  public static void Chord(params ushort[] keys) { foreach (var k in keys) { Send(k, false); Thread.Sleep(20); } for (int i = keys.Length - 1; i >= 0; i--) { Send(keys[i], true); Thread.Sleep(20); } }
+  public static void TwiceCtrl() { Chord(0x11); Thread.Sleep(80); Chord(0x11); }
 }
 '@
+[Hands]::SetProcessDpiAwarenessContext([IntPtr]::new(-4)) | Out-Null
 
 function Picture($name) {
   $size = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
   $picture = [System.Drawing.Bitmap]::new($size.Width, $size.Height)
   $graphics = [System.Drawing.Graphics]::FromImage($picture)
   $graphics.CopyFromScreen(0, 0, 0, 0, $picture.Size)
-  $sum = 0; $count = 0
-  for ($x = 20; $x -lt $size.Width; $x += 40) { for ($y = 20; $y -lt $size.Height; $y += 40) { $sum += $picture.GetPixel($x, $y).GetBrightness(); $count++ } }
-  if ($name) { $picture.Save((Join-Path $out "$name.png")) }
-  $graphics.Dispose(); $picture.Dispose()
-  [math]::Round($sum / $count, 3)
+  $picture.Save((Join-Path $out "$name.png")); $graphics.Dispose(); $picture.Dispose()
 }
 
-$url = 'https://github.com/microsoft/PowerToys/releases/download/v0.103.3551/PowerToysUserSetup-0.103.3551.0-arm64.exe'
-Invoke-WebRequest $url -OutFile "$env:RUNNER_TEMP\powertoys.exe"
-$clock = [Diagnostics.Stopwatch]::StartNew()
-$setup = Start-Process "$env:RUNNER_TEMP\powertoys.exe" '/quiet /norestart' -PassThru
-$setup.WaitForExit(240000) | Out-Null
-"installed: $($setup.ExitCode) after $([int]$clock.Elapsed.TotalSeconds) s"
-$exe = $null
-foreach ($try in 1..40) {
-  $exe = Get-ChildItem "$env:LOCALAPPDATA\PowerToys", "$env:LOCALAPPDATA\Programs", "$env:ProgramFiles\PowerToys" -Filter PowerToys.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-  if ($exe) { break }
-  Start-Sleep 3
-}
-"program: $($exe.FullName) after $([int]$clock.Elapsed.TotalSeconds) s"
-if (-not $exe) {
-  Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object DisplayName -like '*PowerToys*' | Format-List DisplayName, InstallLocation, UninstallString
-  Get-ChildItem "$env:TEMP" -Filter 'PowerToys*' -ErrorAction SilentlyContinue | ForEach-Object { "log: $($_.FullName)"; Get-Content $_.FullName -Tail 25 -ErrorAction SilentlyContinue }
-  exit 1
-}
-Start-Sleep 5
-if (-not (Get-Process PowerToys -ErrorAction SilentlyContinue)) { Start-Process $exe.FullName }
-Start-Sleep 20
-"running: $((Get-Process | Where-Object Name -like 'PowerToys*' | ForEach-Object Name | Sort-Object -Unique) -join ', ')"
-Picture '0-started' | Out-Null
-Get-Process PowerToys.Settings, PowerToys.OOBE -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-$settings = "$env:LOCALAPPDATA\Microsoft\PowerToys"
-"general: $((Get-Content "$settings\settings.json" -Raw -ErrorAction SilentlyContinue) -replace '\s+', ' ')"
-"its own: $((Get-Content "$settings\FindMyMouse\settings.json" -Raw -ErrorAction SilentlyContinue) -replace '\s+', ' ')"
-Start-Sleep 2
+# The build that's being tested right now.
+$run = Get-Content run.json | ConvertFrom-Json
+curl.exe -sSfL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\build.zip" $run.asset
+Expand-Archive "$env:RUNNER_TEMP\build.zip" "$env:RUNNER_TEMP\build"
+Add-Content "$env:SystemRoot\System32\drivers\etc\hosts" "`n127.0.0.1 pasteflow.ai`n127.0.0.1 www.pasteflow.ai"
+$app = Get-ChildItem "$env:RUNNER_TEMP\build" -Recurse -Filter PasteFlow.exe | Where-Object FullName -like '*src\PasteFlow\bin\Release\net48*' | Select-Object -First 1
+"app: $($app.FullName)"
 
-[Taps]::SetCursorPos(500, 380) | Out-Null
-foreach ($round in 1..2) {
-  foreach ($case in @(@('left', 0xA2, 0), @('right', 0xA3, 0), @('left-then-E8', 0xA2, 0xE8), @('left-then-FF', 0xA2, 0xFF))) {
-    Start-Sleep -Milliseconds 1500
-    $before = Picture $null
-    [Taps]::Twice($case[1], $case[2])
-    $said = foreach ($wait in 40, 250, 500, 700) { Start-Sleep -Milliseconds $wait; Picture "$round-$($case[0])-$wait" }
-    "$round $($case[0].PadRight(14)) before $before, then $($said -join ', ')"
-    [Taps]::Tap(0x1B)
-  }
+Start-Process notepad.exe
+Start-Sleep 4
+Picture '0-notepad-before'
+
+$dwm = 'HKLM:\SOFTWARE\Microsoft\Windows\Dwm'
+New-Item $dwm -ErrorAction SilentlyContinue | Out-Null
+Set-ItemProperty $dwm ForceEffectMode 2 -Type DWord
+Set-ItemProperty 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Themes\Personalize' EnableTransparency 1 -Type DWord
+Stop-Process -Name dwm -Force
+Start-Sleep 8
+"dwm: $((Get-Process dwm -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Id) since $($_.StartTime)" }) -join ', ')"
+Picture '1-notepad-after'
+
+$env:PASTEFLOW_DEV = '1'
+$env:PASTEFLOW_DATA = "$env:RUNNER_TEMP\pf-data"
+$env:PASTEFLOW_SERVER = 'http://127.0.0.1:9'
+New-Item -ItemType Directory -Force $env:PASTEFLOW_DATA | Out-Null
+$theme = 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Themes\Personalize'
+foreach ($light in 1, 0) {
+  $name = if ($light) { 'light' } else { 'dark' }
+  Set-ItemProperty $theme AppsUseLightTheme $light -Type DWord
+  Set-ItemProperty $theme SystemUsesLightTheme $light -Type DWord
+  Set-Content "$env:PASTEFLOW_DATA\settings.json" '{"welcome.done":"yes"}'
+  $pasteflow = Start-Process $app.FullName '--background' -PassThru
+  Start-Sleep 5
+  foreach ($text in 'https://example.com/pricing?plan=pro', 'npm install --save-dev typescript', 'Hi Tom, the new price list is ready. See you on Friday at 14:30!', "Jane Doe`r`nHead of Ops at Acme, Inc.`r`nAustin, Texas") { Set-Clipboard $text; Start-Sleep -Milliseconds 900 }
+  [Hands]::SetCursorPos(5, 5) | Out-Null
+  [Hands]::TwiceCtrl(); Start-Sleep 2
+  Picture "2-$name-over-windows"
+  [Hands]::Chord(0x11, 0x4B); Start-Sleep 1 # Ctrl+K
+  Picture "3-$name-actions"
+  [Hands]::Chord(0x1B); Start-Sleep -Milliseconds 500; [Hands]::Chord(0x1B); Start-Sleep 1
+  (New-Object -ComObject Shell.Application).MinimizeAll(); Start-Sleep 2
+  [Hands]::TwiceCtrl(); Start-Sleep 2
+  Picture "4-$name-over-the-desktop"
+  [Hands]::Chord(0x1B); Start-Sleep 1
+  (New-Object -ComObject Shell.Application).UndoMinimizeAll(); Start-Sleep 1
+  "$name`: still running $(-not $pasteflow.HasExited)"
+  Get-ChildItem $env:PASTEFLOW_DATA -Recurse -Filter '*.log' | ForEach-Object { Get-Content $_.FullName -Tail 6 }
+  Stop-Process -Id $pasteflow.Id -Force -ErrorAction SilentlyContinue; Start-Sleep 2
 }

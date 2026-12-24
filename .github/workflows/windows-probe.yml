@@ -7,7 +7,7 @@ on:
     paths: [probe.ps1, prepare.ps1]
 
 permissions:
-  contents: read
+  contents: write # only this may read a draft release
 
 jobs:
   probe:
@@ -17,6 +17,8 @@ jobs:
       - uses: actions/checkout@v7
       - run: ./probe.ps1
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
