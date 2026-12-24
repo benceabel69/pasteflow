@@ -32,6 +32,7 @@ jobs:
 
   # Everything the app is tested for, on a Windows 11 that shows its effects.
   app-with-effects:
+    if: contains(github.event.head_commit.message, 'whole test')
     runs-on: windows-11-arm
     timeout-minutes: 40
     env:

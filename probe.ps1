@@ -66,7 +66,7 @@ function OpenIt($name) {
   "$name`: it doesn't open"
 }
 # A window that is all one color, for the hardest backgrounds.
-Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing, System.ComponentModel.Primitives, System.Windows.Forms.Primitives, System.Drawing.Primitives -TypeDefinition @'
+Add-Type -ReferencedAssemblies System.Windows.Forms, System.Drawing, System.Drawing.Common, System.ComponentModel.Primitives, System.Windows.Forms.Primitives, System.Drawing.Primitives, System.Threading, System.Threading.Thread, System.Linq, System.Collections, System.Runtime -TypeDefinition @'
 using System.Drawing; using System.Threading; using System.Windows.Forms;
 public static class Sheet {
   static Form form; static Label label;
