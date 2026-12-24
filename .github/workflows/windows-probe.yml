@@ -4,7 +4,7 @@ name: Windows probe
 on:
   push:
     branches: [windows-lab]
-    paths: [probe.ps1]
+    paths: [probe.ps1, prepare.ps1]
 
 permissions:
   contents: read

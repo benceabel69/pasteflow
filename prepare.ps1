@@ -38,3 +38,4 @@ foreach ($try in 1..40) {
 Start-Sleep 1
 "In front: $([PasteFlow.Front]::Class())"
 exit 0
+

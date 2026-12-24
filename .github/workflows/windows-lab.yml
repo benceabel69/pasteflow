@@ -43,16 +43,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Close what a new Windows 11 shows first
-        if: matrix.windows == '11'
-        run: |
-          # It asks about privacy, over the whole desktop. Nothing is accepted: its window is closed.
-          New-Item 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE' -Force | Out-Null
-          Set-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE' DisablePrivacyExperience 1 -Type DWord
-          Get-Process WWAHost, wsl, wslhost -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
-          Get-CimInstance Win32_OperatingSystem | ForEach-Object { "$($_.Caption) $($_.Version), $($_.OSArchitecture)" }
-          exit 0
-
       - name: Get the build
         env:
           GH_TOKEN: ${{ github.token }}
@@ -66,6 +56,10 @@ jobs:
           Add-Content "$env:SystemRoot\System32\drivers\etc\hosts" "`n127.0.0.1 pasteflow.ai`n127.0.0.1 www.pasteflow.ai"
           "installer=$(Test-Path windows\installer\PasteFlow.iss)" >> $env:GITHUB_OUTPUT
         id: build
+
+      - name: Get a new Windows 11 ready
+        if: matrix.windows == '11'
+        run: windows\ci\prepare.ps1
 
       - name: Test the parts
         if: matrix.part == 'Parts'
