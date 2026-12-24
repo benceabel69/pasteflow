@@ -29,6 +29,13 @@ Or [download the DMG](https://pasteflow.ai/download?utm_source=github&utm_medium
 
 [Get PasteFlow-Setup.exe](https://pasteflow.ai/windows?utm_source=github&utm_medium=referral) for Windows 10 or 11, 64-bit. It needs no administrator password. The beta isn't code-signed yet, so Windows may say it protected your PC: choose **More info**, then **Run anyway**. The SHA-256 of every installer is in its [release](https://github.com/benceabel69/pasteflow/releases).
 
+Or with [Scoop](https://scoop.sh):
+
+```sh
+scoop bucket add pasteflow https://github.com/benceabel69/pasteflow
+scoop install pasteflow
+```
+
 It does what the Mac app does. The few differences are under [What it doesn't do](#what-it-doesnt-do).
 
 <picture>
