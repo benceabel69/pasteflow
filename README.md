@@ -29,7 +29,7 @@ Or [download the DMG](https://pasteflow.ai/download?utm_source=github&utm_medium
 
 [Get PasteFlow-Setup.exe](https://pasteflow.ai/windows?utm_source=github&utm_medium=referral) for Windows 10 or 11, 64-bit. It needs no administrator password. The beta isn't code-signed yet, so Windows may say it protected your PC: choose **More info**, then **Run anyway**. The SHA-256 of every installer is in its [release](https://github.com/benceabel69/pasteflow/releases).
 
-Tap Ctrl twice to open it. It keeps the text, links, pictures, screenshots and files you copy, finds them by word, app or day, and pastes with Enter. In a terminal, PowerShell and WSL included, a picture arrives as a file path.
+Tap Ctrl twice to open it. It keeps the text, links, pictures, screenshots and files you copy, finds them by word, app or day, and pastes with Enter. In Command Prompt and PowerShell a picture arrives as a file path, so Claude Code and other command-line tools can open it.
 
 The rest of this page is about the Mac app.
 
