@@ -4,6 +4,21 @@ PasteFlow updates itself, so you normally don't need to download these by hand.
 
 # Windows
 
+## 0.3.0 beta (24 December 2026)
+- The Mac app's features, in the same window, with the same tabs and the same look.
+- Hold Ctrl+V to open PasteFlow. A quick Ctrl+V pastes as always. You can turn it off in Settings.
+- Blur: Ctrl+B looks for API keys, passwords, email addresses, phone and card numbers in a screenshot and blurs them. It can miss one, so look at the picture before you share it.
+- Calendar: this week from several Google accounts, a notification 30 seconds before a meeting, and Enter joins Meet, Zoom or Teams.
+- Reminders with a notification when they're due, a time converter (type “3pm EST”) and a weekly recap of the time you saved.
+- In a terminal, Ctrl+V on a picture types its path, and Ctrl+Z right after a paste takes one line back.
+- Screenshots: choose the folder, move the files to the Recycle Bin once PasteFlow has them, and leave out screenshots of apps that are never saved.
+- Settings, the guide and the welcome tour are inside PasteFlow's window now.
+- A short how-to video plays inside PasteFlow, from the welcome tour, the guide and the sign-in screen.
+- What you copy in a password manager's extension in Chrome, Edge and other Chromium browsers isn't saved. Firefox doesn't say which extension a copy comes from.
+- With PowerToys installed, tapping Ctrl twice opens only PasteFlow, not Find My Mouse as well.
+- A shorter history limit asks before it deletes anything.
+- If the file with your history gets damaged, PasteFlow keeps everything it can still read and tells you. It also tells you when it can't save what you copy, for example because the disk is full.
+
 ## 0.2.1 beta (24 December 2026)
 - Fixed: after one of the first copies since the start, a hidden window of PasteFlow could take the keyboard. The next Ctrl+V then did nothing.
 - Fixed: pasting into Linux (WSL) in a classic console window. On Windows 10 that's where it opens.

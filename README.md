@@ -29,26 +29,32 @@ Or [download the DMG](https://pasteflow.ai/download?utm_source=github&utm_medium
 
 [Get PasteFlow-Setup.exe](https://pasteflow.ai/windows?utm_source=github&utm_medium=referral) for Windows 10 or 11, 64-bit. It needs no administrator password. The beta isn't code-signed yet, so Windows may say it protected your PC: choose **More info**, then **Run anyway**. The SHA-256 of every installer is in its [release](https://github.com/benceabel69/pasteflow/releases).
 
-Tap Ctrl twice to open it. It keeps the text, links, pictures, screenshots and files you copy, finds them by word, app or day, and pastes with Enter. In Command Prompt and PowerShell a picture arrives as a file path, so Claude Code and other command-line tools can open it.
+It does what the Mac app does. The few differences are under [What it doesn't do](#what-it-doesnt-do).
 
-Ctrl+D marks a screenshot up, also right after you take it. Tap Shift twice to copy the code of any color on your screen.
-
-The rest of this page is about the Mac app.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/history-windows-dark.png">
+  <img src="images/history-windows-light.png" alt="PasteFlow on Windows: the same list of recently copied text, links, files and screenshots, with a preview on the right">
+</picture>
 
 ## What it does
 
+On Windows, press Ctrl where it says ⌘ and Enter where it says ↩.
+
 - **Finds what you copied.** Text, links, images and screenshots, searchable as you type. `invoice @chrome tuesday` finds what you copied in Chrome on Tuesday.
-- **Searches the words inside screenshots.** The text recognition runs on your Mac.
-- **Marks screenshots up.** ⌘D for arrows, boxes, text, numbered steps, a highlighter, blur and crop. ⌘B blurs API keys, tokens and email addresses.
+- **Searches the words inside screenshots.** The text recognition runs on your computer.
+- **Marks screenshots up.** ⌘D for arrows, boxes, text, numbered steps, a highlighter, blur and crop. ⌘B blurs API keys, tokens and email addresses. Look at the picture before you share it.
 - **Pastes pictures into a terminal.** See below.
 - **Does small jobs with ⌘K.** Format or validate JSON, turn a pasted list of contacts into a CSV, clean up or sort lines, change case.
-- **Joins your next meeting.** Your Google calendars in one list. ↩ joins Meet, Zoom or Teams.
+- **Joins your next meeting.** Your Google calendars in one place, with a notification 30 seconds before a meeting. ↩ joins Meet, Zoom or Teams.
+- **Copies colors.** Tap ⇧ twice, point and click. The code of the color is on the clipboard.
 
 ## Screenshots in Claude Code and other terminal tools
 
 <a href="https://pasteflow.ai/claude-code?utm_source=github&utm_medium=referral"><img src="images/claude-code.png" width="720" alt="A terminal prompt that reads: the header overlaps, fix it, followed by Image 1"></a>
 
 In Terminal, iTerm, Warp, Ghostty, kitty, Alacritty, WezTerm, Hyper, Rio and Tabby, ⌘V on a picture pastes its file path, so a command-line tool can open it. Claude Code shows it as `[Image #1]`. In every other app ⌘V still pastes the picture.
+
+On Windows, Ctrl+V does the same in Windows Terminal, Command Prompt and PowerShell. Linux in WSL gets a `/mnt/c/…` path.
 
 You don't need PasteFlow to paste an image into Claude Code: Control-V does it. PasteFlow adds ⌘V, every older screenshot, and markup before you paste. [Try the demo](https://pasteflow.ai/claude-code?utm_source=github&utm_medium=referral), or read [every way to paste an image into Claude Code](https://pasteflow.ai/guides/paste-images-into-claude-code?utm_source=github&utm_medium=referral).
 
@@ -64,28 +70,35 @@ Type "look at my screenshot" and Claude opens the newest one on your computer. W
 
 ## Shortcuts
 
-| Press | To |
-|---|---|
-| ⌘ twice | Open PasteFlow over any app |
-| ↩ | Paste the selected item |
-| ⌘1 to ⌘9 | Paste one of the first nine |
-| ⌘K | See what you can do with an item |
-| ⌘D | Mark up a screenshot |
-| ⌘B | Blur sensitive details in it |
-| ⌘⇧V | Paste the text in the latest screenshot |
-| ⌘Z | Undo the paste you just made |
+| Mac | Windows | What it does |
+|---|---|---|
+| ⌘ twice | Ctrl twice, or Alt+V | Opens PasteFlow over any app |
+| Hold ⌘V | Hold Ctrl+V | Opens it too. A quick press pastes as always |
+| ↩ | Enter | Pastes the selected item |
+| ⌘1 to ⌘9 | Ctrl+1 to Ctrl+9 | Pastes one of the first nine |
+| ⌘K | Ctrl+K | Shows what you can do with an item |
+| ⌘D | Ctrl+D | Marks up a screenshot |
+| ⌘B | Ctrl+B | Blurs sensitive details in it |
+| ⌘⇧V | Ctrl+Shift+V | Pastes the text in the latest screenshot |
+| ⌘Z | Ctrl+Z | Undoes the paste you just made |
+| ⇧ twice | Shift twice | Picks a color from the screen |
 
 ## What it costs
 
-Every feature is free. The free plan shows two small sponsored rows in the window. Pro ($4.99 a month or $39 a year) and Lifetime ($79 once) remove them. You can use it with no account for 2 days or 10 pastes, whichever comes first. After that it asks for a free account.
+Every feature is free. The free plan shows two small sponsored rows in the window. Pro ($4.99 a month or $39 a year) and Lifetime ($79 once) remove them. The Windows beta has no sponsored rows. You can use it with no account for 2 days or 10 pastes, whichever comes first. After that it asks for a free account.
 
 ## Privacy
 
-Your history, images and search index stay on your Mac, in `~/Library/Application Support/PasteFlow`. Password managers are ignored by default, and passwords you choose to save go in the macOS Keychain. The app sends anonymous usage stats, such as how often you open it and which apps you copy from, and never what you copied. You can turn that off in Settings › Privacy.
+Your history, images and search index stay on your computer: in `~/Library/Application Support/PasteFlow` on a Mac, in `%LOCALAPPDATA%\PasteFlow` on Windows. Password managers are ignored by default. Passwords you choose to save go in the macOS Keychain, or are encrypted for your Windows account. The app sends anonymous usage stats, such as how often you open it and which apps you copy from, and never what you copied. You can turn that off in Settings › Privacy.
 
 ## What it doesn't do
 
-There's no sync between Macs, no iPhone app and no paste stack. Text is pasted without formatting, and files copied in Finder aren't kept. The Windows beta doesn't have everything the Mac app has yet: [see what's in it](https://pasteflow.ai/windows?utm_source=github&utm_medium=referral). If you want something open source, have a look at [Maccy](https://github.com/p0deje/Maccy) or [CopyQ](https://github.com/hluk/CopyQ).
+There's no sync between computers, no iPhone app and no paste stack.
+
+- **On a Mac,** text is pasted without formatting, and files copied in Finder aren't kept.
+- **On Windows,** both work. Ctrl+B misses a little more than ⌘B on a Mac does. Reminders are a list on that PC and don't sync with anything. PasteFlow can't paste into programs that run as administrator, and holding Ctrl+V doesn't open it in terminals, remote desktops or full-screen games. Tap Ctrl twice in the first two, and press Alt+V in a game. [More about the beta](https://pasteflow.ai/windows?utm_source=github&utm_medium=referral).
+
+If you want something open source, have a look at [Maccy](https://github.com/p0deje/Maccy) or [CopyQ](https://github.com/hluk/CopyQ).
 
 ## About this repository
 
