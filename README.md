@@ -2,10 +2,11 @@
 
 <h1 align="center">PasteFlow</h1>
 
-<p align="center">Clipboard and screenshot history for Mac.<br>Double-tap ⌘, type a word, press ↩.</p>
+<p align="center">Clipboard and screenshot history for Mac, with a beta for Windows.<br>Double-tap ⌘ or Ctrl, type a word, press Enter.</p>
 
 <p align="center">
   <a href="https://pasteflow.ai/download?utm_source=github&utm_medium=referral"><b>Download for Mac</b></a> &nbsp;|&nbsp;
+  <a href="https://pasteflow.ai/windows?utm_source=github&utm_medium=referral"><b>Windows beta</b></a> &nbsp;|&nbsp;
   <a href="https://pasteflow.ai/?utm_source=github&utm_medium=referral">Website</a> &nbsp;|&nbsp;
   <a href="https://pasteflow.ai/guides?utm_source=github&utm_medium=referral">Guides</a> &nbsp;|&nbsp;
   <a href="https://github.com/benceabel69/pasteflow/issues/new/choose">Report a bug</a>
@@ -16,13 +17,21 @@
   <img src="images/history-light.png" alt="The PasteFlow window: a searchable list of recently copied text, links and screenshots, with a preview on the right">
 </picture>
 
-## Install
+## Install on a Mac
 
 ```sh
 brew install --cask benceabel69/tap/pasteflow
 ```
 
 Or [download the DMG](https://pasteflow.ai/download?utm_source=github&utm_medium=referral). You need macOS 14 Sonoma or later, on Apple silicon or Intel. The app is notarized by Apple and updates itself.
+
+## Install on Windows (beta)
+
+[Get PasteFlow-Setup.exe](https://pasteflow.ai/windows?utm_source=github&utm_medium=referral) for Windows 10 or 11, 64-bit. It needs no administrator password. The beta isn't code-signed yet, so Windows may say it protected your PC: choose **More info**, then **Run anyway**. The SHA-256 of every installer is in its [release](https://github.com/benceabel69/pasteflow/releases).
+
+Tap Ctrl twice to open it. It keeps the text, links, pictures, screenshots and files you copy, finds them by word, app or day, and pastes with Enter. In a terminal, PowerShell and WSL included, a picture arrives as a file path.
+
+The rest of this page is about the Mac app.
 
 ## What it does
 
@@ -74,10 +83,10 @@ Your history, images and search index stay on your Mac, in `~/Library/Applicatio
 
 ## What it doesn't do
 
-There's no sync between Macs, no iPhone app and no paste stack. Text is pasted without formatting, and files copied in Finder aren't kept. A Windows version is in development: [join the list](https://pasteflow.ai/register?waitlist=windows&utm_source=github&utm_medium=referral) to hear when it's out. If you want something open source, have a look at [Maccy](https://github.com/p0deje/Maccy) or [CopyQ](https://github.com/hluk/CopyQ).
+There's no sync between Macs, no iPhone app and no paste stack. Text is pasted without formatting, and files copied in Finder aren't kept. The Windows beta doesn't have everything the Mac app has yet: [see what's in it](https://pasteflow.ai/windows?utm_source=github&utm_medium=referral). If you want something open source, have a look at [Maccy](https://github.com/p0deje/Maccy) or [CopyQ](https://github.com/hluk/CopyQ).
 
 ## About this repository
 
 PasteFlow is closed source, so there's no app code here. This is the home of the [releases](https://github.com/benceabel69/pasteflow/releases), the [changelog](CHANGELOG.md), the [issue tracker](https://github.com/benceabel69/pasteflow/issues) and the [Claude Code plugin](plugins/pasteflow), which is open source (MIT). Bug reports and feature requests are read by the person who writes the app.
 
-PasteFlow is made by Huftek Software Limited in Ireland. It isn't affiliated with Apple or Anthropic.
+PasteFlow is made by Huftek Software Limited in Ireland. It isn't affiliated with Apple, Microsoft or Anthropic.

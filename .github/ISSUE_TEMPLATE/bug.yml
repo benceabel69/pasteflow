@@ -14,12 +14,12 @@ body:
     attributes:
       label: PasteFlow version
       description: Settings › About
-      placeholder: 0.3.5
+      placeholder: 0.3.6 on Mac, 0.1.0 on Windows
   - type: input
     id: macos
     attributes:
-      label: macOS version and Mac
-      placeholder: macOS 26.1, M2 MacBook Pro
+      label: macOS or Windows version
+      placeholder: macOS 26.1 on an M2 MacBook Pro, or Windows 11 25H2
   - type: input
     id: app
     attributes:
