@@ -2,6 +2,11 @@
 
 PasteFlow updates itself, so you normally don't need to download these by hand.
 
+## 0.3.6 (24 December 2026)
+- Report a problem from PasteFlow's menu, from Settings › About or from the sign-in screen.
+- Blur (⌘B) finds more passwords and keys: in .env files, in connection strings and beside or below a label such as “Client Secret”. Its blocks are wider, so nothing shows at the edges. Check a screenshot before you share it.
+- CSV files made from copied contacts can't start a formula when you open them in a spreadsheet.
+
 ## 0.3.5 (10 December 2026)
 - You can use every feature with no account for 2 days or 10 pastes. After that a free account keeps it going.
 
