@@ -54,6 +54,8 @@ $store = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManage
 function Consents($when) {
   Get-ChildItem "$store\graphicsCapture*" -Recurse -ErrorAction SilentlyContinue | ForEach-Object { Say "$when $($_.Name.Replace('HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\', '')) = $($_.GetValue('Value'))" }
 }
+New-Item "$store\graphicsCaptureWithoutBorder\Microsoft.ScreenSketch_8wekyb3d8bbwe" -Force | Out-Null
+Set-ItemProperty "$store\graphicsCaptureWithoutBorder\Microsoft.ScreenSketch_8wekyb3d8bbwe" Value Allow
 Consents 'before:'
 Get-AppxPackage *ScreenSketch* | ForEach-Object { Say "Snipping Tool: $($_.PackageFamilyName) $($_.Version)" }
 Start-Sleep 2
@@ -78,10 +80,26 @@ Say "in front: $([Probe]::Front())"
 
 Say "== Typing into Notepad without PasteFlow"
 $text = 'Written in Notepad by Zoe, line 7'
-Start-Process notepad.exe
-Start-Sleep 4
-$window = [IntPtr]::Zero
-foreach ($try in 1..20) { $p = Get-Process Notepad -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1; if ($p) { $window = $p.MainWindowHandle; break }; Start-Sleep -Milliseconds 500 }
+[Probe]::Chord(40, [uint16[]](0x1B)); Start-Sleep 1
+Say "after Esc in front: $([Probe]::Front())"
+foreach ($fresh in 1..5) {
+  Get-Process Notepad -ErrorAction SilentlyContinue | Stop-Process -Force
+  Remove-Item "$env:LOCALAPPDATA\Packages\Microsoft.WindowsNotepad_8wekyb3d8bbwe\LocalState\TabState\*" -Force -ErrorAction SilentlyContinue
+  Start-Sleep 1
+  Start-Process notepad.exe
+  $window = [IntPtr]::Zero
+  foreach ($try in 1..100) { $p = Get-Process Notepad -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1; if ($p) { $window = $p.MainWindowHandle; break }; Start-Sleep -Milliseconds 50 }
+  $r = [Probe+Rect]::new(); [Probe]::GetWindowRect($window, [ref]$r) | Out-Null
+  [Probe]::Click([int](($r.Left + $r.Right) / 2), [int]($r.Top + ($r.Bottom - $r.Top) * 2 / 3))
+  $front = [Probe]::Front()
+  [Probe]::Type($text, 18)
+  Start-Sleep -Milliseconds 150
+  [Probe]::Chord(18, [uint16[]](0xA2, 0x41)); [Probe]::Chord(18, [uint16[]](0xA2, 0x43))
+  Start-Sleep -Milliseconds 600
+  $got = Get-Clipboard -Raw
+  Say "round fresh $fresh, right after it opened: $(if ($got -ceq $text) { 'right' } else { "WRONG <$got>" }) (in front: $front)"
+  Shot "fresh-$fresh"
+}
 Say "Notepad: $window"
 foreach ($round in 1..12) {
   Watch
@@ -101,8 +119,8 @@ foreach ($round in 1..12) {
   if ($got -cne $text) { Shot "wrong-$round" }
 }
 Say "== A screenshot with Win+Shift+S"
-foreach ($allowed in $false, $true) {
-  if ($allowed) {
+foreach ($allowed in @($true)) {
+  if ($false) {
     New-Item "$store\graphicsCaptureWithoutBorder\Microsoft.ScreenSketch_8wekyb3d8bbwe" -Force | Out-Null
     Set-ItemProperty "$store\graphicsCaptureWithoutBorder\Microsoft.ScreenSketch_8wekyb3d8bbwe" Value Allow
   }
