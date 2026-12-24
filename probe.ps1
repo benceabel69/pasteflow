@@ -43,22 +43,13 @@ function Shot($name) {
 Add-Type -AssemblyName System.Windows.Forms, System.Drawing
 
 Say "== Getting the machine ready"
-# Something on it asks for WSL every minute or two, and Windows answers with a window that wants to install it.
-$no = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Image File Execution Options\wsl.exe'
-New-Item $no -Force | Out-Null
-Set-ItemProperty $no Debugger "$env:SystemRoot\System32\systray.exe"
-New-Item 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE' -Force | Out-Null
-Set-ItemProperty 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\OOBE' DisablePrivacyExperience 1 -Type DWord
-Get-Process WWAHost, wsl, wslhost -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+./prepare.ps1 | ForEach-Object { Say "prepare: $_" }
 $store = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore'
 function Consents($when) {
   Get-ChildItem "$store\graphicsCapture*" -Recurse -ErrorAction SilentlyContinue | ForEach-Object { Say "$when $($_.Name.Replace('HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore\', '')) = $($_.GetValue('Value'))" }
 }
-New-Item "$store\graphicsCaptureWithoutBorder\Microsoft.ScreenSketch_8wekyb3d8bbwe" -Force | Out-Null
-Set-ItemProperty "$store\graphicsCaptureWithoutBorder\Microsoft.ScreenSketch_8wekyb3d8bbwe" Value Allow
-Consents 'before:'
-Get-AppxPackage *ScreenSketch* | ForEach-Object { Say "Snipping Tool: $($_.PackageFamilyName) $($_.Version)" }
-Start-Sleep 2
+Consents 'ready:'
+Say "in front: $([Probe]::Front())"
 
 Say "== Processes with their parents"
 $known = @{}
@@ -82,7 +73,7 @@ Say "== Typing into Notepad without PasteFlow"
 $text = 'Written in Notepad by Zoe, line 7'
 [Probe]::Chord(40, [uint16[]](0x1B)); Start-Sleep 1
 Say "after Esc in front: $([Probe]::Front())"
-foreach ($fresh in 1..5) {
+foreach ($fresh in 1..2) {
   Get-Process Notepad -ErrorAction SilentlyContinue | Stop-Process -Force
   Remove-Item "$env:LOCALAPPDATA\Packages\Microsoft.WindowsNotepad_8wekyb3d8bbwe\LocalState\TabState\*" -Force -ErrorAction SilentlyContinue
   Start-Sleep 1
@@ -101,7 +92,7 @@ foreach ($fresh in 1..5) {
   Shot "fresh-$fresh"
 }
 Say "Notepad: $window"
-foreach ($round in 1..12) {
+foreach ($round in 1..2) {
   Watch
   [Probe]::SetForegroundWindow($window) | Out-Null
   $r = [Probe+Rect]::new(); [Probe]::GetWindowRect($window, [ref]$r) | Out-Null
