@@ -15,13 +15,17 @@ New-Item $wsl -Force | Out-Null
 Set-ItemProperty $wsl Debugger "$env:SystemRoot\System32\systray.exe" # it ends at once and shows nothing
 Get-Process WWAHost, wsl, wslhost -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 
-# On its very first start the new Notepad mixes up the first letters typed into it, with or without PasteFlow.
+# The very first letters typed into the new Notepad change places, with or without PasteFlow. After that it's fine.
+Add-Type -AssemblyName System.Windows.Forms
 Start-Process notepad.exe
 Start-Sleep 5
+foreach ($letter in 'Getting Notepad ready'.ToCharArray()) { [System.Windows.Forms.SendKeys]::SendWait($letter); Start-Sleep -Milliseconds 20 }
+Start-Sleep 2
 Get-Process Notepad -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+Start-Sleep 1
+Remove-Item "$env:LOCALAPPDATA\Packages\Microsoft.WindowsNotepad_8wekyb3d8bbwe\LocalState\TabState\*" -Force -ErrorAction SilentlyContinue
 
 # The first screenshot asks whether the Snipping Tool may leave out Windows' border. "No" has the keyboard already.
-Add-Type -AssemblyName System.Windows.Forms
 Add-Type -Namespace PasteFlow -Name Front -MemberDefinition @'
 [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
 [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr window, System.Text.StringBuilder name, int size);
@@ -38,4 +42,3 @@ foreach ($try in 1..40) {
 Start-Sleep 1
 "In front: $([PasteFlow.Front]::Class())"
 exit 0
-
