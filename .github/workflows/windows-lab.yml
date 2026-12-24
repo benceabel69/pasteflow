@@ -1,0 +1,114 @@
+# Tests a finished build of PasteFlow for Windows on real Windows machines before it is released:
+# its parts, the installer, and the installed app with real key presses.
+name: Windows lab
+
+on:
+  push:
+    branches: [windows-lab]
+
+permissions:
+  contents: write # only this may read a draft release
+
+defaults:
+  run:
+    shell: pwsh
+
+env:
+  PF_ARTIFACTS: ${{ github.workspace }}\windows\artifacts
+  PASTEFLOW_DEV: "1"
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: "true"
+
+jobs:
+  test:
+    name: ${{ matrix.part }}
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [Parts, Installer, App]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Get the build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $run = Get-Content run.json | ConvertFrom-Json
+          curl.exe -sSfL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\build.zip" $run.asset
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Expand-Archive "$env:RUNNER_TEMP\build.zip" .
+          New-Item -ItemType Directory -Force $env:PF_ARTIFACTS | Out-Null
+          # Whatever a test does, it never reaches the real website.
+          Add-Content "$env:SystemRoot\System32\drivers\etc\hosts" "`n127.0.0.1 pasteflow.ai`n127.0.0.1 www.pasteflow.ai"
+          "installer=$(Test-Path windows\installer\PasteFlow.iss)" >> $env:GITHUB_OUTPUT
+        id: build
+
+      - name: Test the parts
+        if: matrix.part == 'Parts'
+        working-directory: windows
+        run: |
+          $results = foreach ($suite in Get-ChildItem tests -Directory) {
+            $script = Join-Path $suite.FullName 'run.ps1'
+            $tests = Join-Path $suite.FullName "bin\Release\net48\$($suite.Name).dll"
+            if (-not (Test-Path $script) -and -not (Test-Path $tests)) { continue }
+            Write-Host "::group::$($suite.Name)"
+            $clock = [Diagnostics.Stopwatch]::StartNew()
+            if (Test-Path $script) { & pwsh -NoProfile -File $script | Out-Host }
+            else {
+              dotnet test $tests --logger "console;verbosity=normal" `
+                --logger "trx;LogFileName=$($suite.Name).trx" --results-directory "$env:PF_ARTIFACTS\test-results" | Out-Host
+            }
+            $passed = $LASTEXITCODE -eq 0
+            Write-Host "::endgroup::"
+            Write-Host "$($suite.Name): $(if ($passed) { 'passed' } else { 'FAILED' }) in $([int]$clock.Elapsed.TotalSeconds) s"
+            [pscustomobject]@{ Name = $suite.Name; Passed = $passed; Seconds = [int]$clock.Elapsed.TotalSeconds }
+          }
+          "| Suite | Result | Time |`n|---|---|---|" >> $env:GITHUB_STEP_SUMMARY
+          $results | ForEach-Object { "| $($_.Name) | $(if ($_.Passed) { 'passed' } else { '**FAILED**' }) | $($_.Seconds) s |" >> $env:GITHUB_STEP_SUMMARY }
+          if (-not $results) { Write-Host "::error::No tests came along"; exit 1 }
+          $failed = @($results | Where-Object { -not $_.Passed })
+          if ($failed) { Write-Host "::error::Failed: $($failed.Name -join ', ')"; exit 1 }
+
+      - name: Build the installer
+        if: matrix.part != 'Parts' && steps.build.outputs.installer == 'True'
+        id: installer
+        run: |
+          windows\installer\build.ps1 -Out "$env:PF_ARTIFACTS\installer"
+          windows\installer\build.ps1 -App next\app -Out next -Name PasteFlow-Setup-next
+          $made = Get-Content "$env:PF_ARTIFACTS\installer\PasteFlow-Setup.json" | ConvertFrom-Json
+          "**PasteFlow-Setup.exe** $($made.version), build $($made.build), $([math]::Round($made.size / 1MB, 1)) MB, SHA-256 ``$($made.sha256)```n" >> $env:GITHUB_STEP_SUMMARY
+
+      - name: Install, update and remove it
+        if: matrix.part == 'Installer' && steps.installer.outcome == 'success'
+        run: >
+          python windows\ci\test_installer.py
+          --setup "$env:PF_ARTIFACTS\installer\PasteFlow-Setup.exe"
+          --next next\PasteFlow-Setup-next.exe
+          --out "$env:PF_ARTIFACTS\installer-test"
+
+      - name: Scan the installer with Windows Defender
+        if: ${{ !cancelled() && matrix.part == 'Installer' && steps.installer.outcome == 'success' }}
+        run: python windows\ci\scan.py "$env:PF_ARTIFACTS\installer\PasteFlow-Setup.exe"
+
+      - name: Use the app
+        if: matrix.part == 'App' && hashFiles('windows/ci/e2e.ps1') != ''
+        run: |
+          $app = "windows\src\PasteFlow\bin\Release\net48\PasteFlow.exe"
+          if ('${{ steps.installer.outcome }}' -eq 'success') {
+            # Not "Start-Process -Wait": that would also wait for PasteFlow, which the installer starts.
+            (Start-Process "$env:PF_ARTIFACTS\installer\PasteFlow-Setup.exe" '/VERYSILENT /SUPPRESSMSGBOXES' -PassThru).WaitForExit()
+            $app = "$env:LOCALAPPDATA\Programs\PasteFlow\app\PasteFlow.exe"
+          }
+          windows\ci\e2e.ps1 -App $app
+
+      - name: Keep pictures, logs and builds
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.part }}
+          path: windows/artifacts
+          if-no-files-found: ignore
+          retention-days: 3
