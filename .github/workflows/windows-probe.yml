@@ -81,10 +81,20 @@ jobs:
           Expand-Archive "$env:RUNNER_TEMP\build.zip" .
       - run: |
           $bad = 0
-          foreach ($round in 1..7) {
-            $said = dotnet test windows\tests\PasteFlow.Markup.Tests\bin\Release\net48\PasteFlow.Markup.Tests.dll --filter 'FullyQualifiedName~OnScreenTests' --logger 'console;verbosity=normal' 2>&1
+          foreach ($round in 1..5) {
+            $said = dotnet test windows\tests\PasteFlow.Markup.Tests\bin\Release\net48\PasteFlow.Markup.Tests.dll --filter 'FullyQualifiedName~PrivateTextOnScreenTests' --logger 'console;verbosity=normal' 2>&1
             if ($LASTEXITCODE -ne 0) { $bad++ }
             "ROUND $round`: exit $LASTEXITCODE"
             $said | Select-String -Pattern '^ *(Total tests|Passed:|Failed:)|No picture was taken|hidden|readable| Failed Paste' | ForEach-Object { "  $($_.Line.Trim())" }
           }
           "BAD ROUNDS: $bad"
+          Get-ChildItem -Recurse -Filter unseen.txt | ForEach-Object { Get-Content $_.FullName | ForEach-Object { "UNSEEN $_" } }
+          New-Item -ItemType Directory -Force $env:PF_ARTIFACTS | Out-Null
+          Get-ChildItem -Recurse -Directory -Filter unseen | Where-Object { $_.FullName -notlike "$env:PF_ARTIFACTS*" } | ForEach-Object { Copy-Item $_.FullName "$env:PF_ARTIFACTS\unseen" -Recurse -Force }
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: again
+          path: windows/artifacts
+          if-no-files-found: ignore
+          retention-days: 1
