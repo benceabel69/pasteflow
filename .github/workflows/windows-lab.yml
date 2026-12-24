@@ -1,5 +1,6 @@
 # Tests a finished build of PasteFlow for Windows on real Windows machines before it is released:
-# its parts, the installer, and the installed app with real key presses.
+# its parts, the installer, the installed app with real key presses, the update from the version people
+# have, and pasting pictures into every kind of terminal.
 name: Windows lab
 
 on:
@@ -94,6 +95,24 @@ jobs:
           --next next\PasteFlow-Setup-next.exe
           --out "$env:PF_ARTIFACTS\installer-test"
 
+      - name: Update the version people have
+        if: ${{ !cancelled() && matrix.part == 'Installer' && steps.installer.outcome == 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $last = gh release list -R $env:GITHUB_REPOSITORY --limit 100 --json tagName,isDraft,createdAt `
+            --jq '[.[] | select((.isDraft | not) and (.tagName | startswith("windows-v")))] | sort_by(.createdAt) | last | .tagName // empty'
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (-not $last) { Write-Host 'No version is out yet.'; exit 0 }
+          gh release download $last -R $env:GITHUB_REPOSITORY -p PasteFlow-Setup.exe -D last
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          $old = [version](Get-Item last\PasteFlow-Setup.exe).VersionInfo.FileVersion.Trim()
+          $new = [version](Get-Item "$env:PF_ARTIFACTS\installer\PasteFlow-Setup.exe").VersionInfo.FileVersion.Trim()
+          Write-Host "Out now: $old. Tested here: $new."
+          if ($new.Revision -le $old.Revision) { Write-Host '::notice::Nothing to update: the version that is out is not older than this one.'; exit 0 }
+          python windows\ci\test_installer.py --setup last\PasteFlow-Setup.exe `
+            --next "$env:PF_ARTIFACTS\installer\PasteFlow-Setup.exe" --only 'Updates itself' --out "$env:PF_ARTIFACTS\update-test"
+
       - name: Scan the installer with Windows Defender
         if: ${{ !cancelled() && matrix.part == 'Installer' && steps.installer.outcome == 'success' }}
         run: python windows\ci\scan.py "$env:PF_ARTIFACTS\installer\PasteFlow-Setup.exe"
@@ -114,6 +133,76 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ${{ matrix.part }}${{ matrix.older && '-older-Windows' || '' }}
+          path: windows/artifacts
+          if-no-files-found: ignore
+          retention-days: 3
+
+  terminals:
+    name: Terminals${{ matrix.older && ' on an older Windows' || '' }}
+    runs-on: ${{ matrix.older && 'windows-2022' || 'windows-latest' }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        older: [false, true]
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Get the build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $run = Get-Content run.json | ConvertFrom-Json
+          curl.exe -sSfL -H "Authorization: Bearer $env:GH_TOKEN" -H "Accept: application/octet-stream" -o "$env:RUNNER_TEMP\build.zip" $run.asset
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          Expand-Archive "$env:RUNNER_TEMP\build.zip" .
+          New-Item -ItemType Directory -Force $env:PF_ARTIFACTS | Out-Null
+          # Whatever a test does, it never reaches the real website.
+          Add-Content "$env:SystemRoot\System32\drivers\etc\hosts" "`n127.0.0.1 pasteflow.ai`n127.0.0.1 www.pasteflow.ai"
+
+      - name: Get a Linux for WSL
+        uses: Vampire/setup-wsl@4c48163d9f981914dd8caa0fc335fe19cca5bff4 # v7.2.0
+        with:
+          distribution: Ubuntu-24.04
+
+      - name: Skip Ubuntu's questions for the first start
+        run: |
+          wsl.exe -u root -e /usr/sbin/useradd -m -u 1000 -s /bin/bash tester
+          $all = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Lxss'
+          Set-ItemProperty $all OOBEComplete 1 -Type DWord
+          Get-ChildItem $all | Where-Object { $_.GetValue('DistributionName') } | ForEach-Object { Set-ItemProperty $_.PSPath RunOOBE 0 -Type DWord; $_.GetValueNames() -join ', ' }
+          wsl.exe --shutdown # it reads that only when it starts
+          Start-Sleep 3
+          exit 0
+
+      - name: Get Windows Terminal
+        run: |
+          $terminal = Get-AppxPackage Microsoft.WindowsTerminal
+          Write-Host "On this machine already: $([bool]$terminal)"
+          if (-not $terminal) {
+            winget install --id Microsoft.WindowsTerminal --exact --source winget --silent --accept-package-agreements --accept-source-agreements --disable-interactivity | Select-Object -Last 4 | Out-Host
+            $terminal = Get-AppxPackage Microsoft.WindowsTerminal
+          }
+          $terminal | Format-List Name, Version, SignatureKind | Out-Host
+          if (-not $terminal -or -not (Test-Path "$env:LOCALAPPDATA\Microsoft\WindowsApps\wt.exe")) {
+            Write-Host "Taking the version without an installation"
+            $zip = "$env:RUNNER_TEMP\terminal.zip"
+            curl.exe -sSfL -o $zip https://github.com/microsoft/terminal/releases/download/v1.25.3551.0/Microsoft.WindowsTerminal_1.25.3551.0_x64.zip
+            if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '46ec9ce3b2a5ab413bd16136302b8213fd56a2ea7d5f94a9f6a3866ff31ede52') { throw 'That is another file' }
+            Expand-Archive $zip "$env:RUNNER_TEMP\terminal"
+            "PF_TERMINAL=$((Get-ChildItem "$env:RUNNER_TEMP\terminal" -Recurse -Filter wt.exe | Select-Object -First 1).FullName)" >> $env:GITHUB_ENV
+          }
+          wsl.exe --list --verbose | Out-Host
+          exit 0
+
+      - name: Paste into every terminal
+        run: windows\ci\e2e.ps1 -App windows\src\PasteFlow\bin\Release\net48\PasteFlow.exe -Only 'Terminal:'
+
+      - name: Keep pictures and logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: Terminals${{ matrix.older && '-older-Windows' || '' }}
           path: windows/artifacts
           if-no-files-found: ignore
           retention-days: 3
