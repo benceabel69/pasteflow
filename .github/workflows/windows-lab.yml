@@ -177,9 +177,11 @@ jobs:
 
       - name: Get Windows Terminal
         run: |
-          $terminal = Get-AppxPackage Microsoft.WindowsTerminal
+          # The older Windows comes without it, without winget, and with a PowerShell that can't look for it.
+          $older = '${{ matrix.older }}' -eq 'true'
+          $terminal = if ($older) { $null } else { Get-AppxPackage Microsoft.WindowsTerminal }
           Write-Host "On this machine already: $([bool]$terminal)"
-          if (-not $terminal) {
+          if (-not $terminal -and -not $older) {
             winget install --id Microsoft.WindowsTerminal --exact --source winget --silent --accept-package-agreements --accept-source-agreements --disable-interactivity | Select-Object -Last 4 | Out-Host
             $terminal = Get-AppxPackage Microsoft.WindowsTerminal
           }
