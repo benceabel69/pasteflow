@@ -48,8 +48,19 @@ $clock = [Diagnostics.Stopwatch]::StartNew()
 $setup = Start-Process "$env:RUNNER_TEMP\powertoys.exe" '/quiet /norestart' -PassThru
 $setup.WaitForExit(240000) | Out-Null
 "installed: $($setup.ExitCode) after $([int]$clock.Elapsed.TotalSeconds) s"
-$exe = Get-ChildItem "$env:LOCALAPPDATA\PowerToys", "$env:ProgramFiles\PowerToys" -Filter PowerToys.exe -ErrorAction SilentlyContinue | Select-Object -First 1
-"program: $($exe.FullName)"
+$exe = $null
+foreach ($try in 1..40) {
+  $exe = Get-ChildItem "$env:LOCALAPPDATA\PowerToys", "$env:LOCALAPPDATA\Programs", "$env:ProgramFiles\PowerToys" -Filter PowerToys.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+  if ($exe) { break }
+  Start-Sleep 3
+}
+"program: $($exe.FullName) after $([int]$clock.Elapsed.TotalSeconds) s"
+if (-not $exe) {
+  Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object DisplayName -like '*PowerToys*' | Format-List DisplayName, InstallLocation, UninstallString
+  Get-ChildItem "$env:TEMP" -Filter 'PowerToys*' -ErrorAction SilentlyContinue | ForEach-Object { "log: $($_.FullName)"; Get-Content $_.FullName -Tail 25 -ErrorAction SilentlyContinue }
+  exit 1
+}
+Start-Sleep 5
 if (-not (Get-Process PowerToys -ErrorAction SilentlyContinue)) { Start-Process $exe.FullName }
 Start-Sleep 20
 "running: $((Get-Process | Where-Object Name -like 'PowerToys*' | ForEach-Object Name | Sort-Object -Unique) -join ', ')"
