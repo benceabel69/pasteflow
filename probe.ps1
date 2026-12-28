@@ -29,6 +29,30 @@ function IsKept($text) {
     }
     return $false
 }
+Add-Type @'
+using System; using System.Runtime.InteropServices; using System.Text;
+public static class OnScreen {
+    delegate bool Each(IntPtr window, IntPtr nothing);
+    [DllImport("user32.dll")] static extern bool EnumWindows(Each each, IntPtr nothing);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr window, StringBuilder text, int most);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window, uint message, IntPtr a, IntPtr b);
+    public static int PasteFlow(uint process, bool close) {
+        int found = 0;
+        EnumWindows((window, nothing) => {
+            uint owner; var text = new StringBuilder(100); GetWindowThreadProcessId(window, out owner); GetWindowText(window, text, 100);
+            if (owner == process && IsWindowVisible(window) && text.ToString() == "PasteFlow") { found++; if (close) PostMessage(window, 0x0010, IntPtr.Zero, IntPtr.Zero); }
+            return true;
+        }, IntPtr.Zero);
+        return found;
+    }
+}
+'@
+function Windows($what) {
+    $app = Get-Process PasteFlow -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($app) { [OnScreen]::PasteFlow($app.Id, $what -eq 'close') } else { 0 }
+}
 function Picture($name) {
     Add-Type -AssemblyName System.Windows.Forms, System.Drawing
     $area = [Windows.Forms.SystemInformation]::VirtualScreen
@@ -46,8 +70,9 @@ $null = $setup.Handle
 $null = $setup.WaitForExit(180000)
 Check "The older version is installed: $(Installed), exit code $($setup.ExitCode)" ((Installed) -eq $OLD)
 Check 'It runs' ($null -ne (Until 30 { Get-Process PasteFlow -ErrorAction SilentlyContinue }))
-# A new person's first window. Updates wait until it was closed.
-$closed = Until 60 { $app = Get-Process PasteFlow -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 }; $app -and $app.CloseMainWindow() }
+# A new person's first window. Updates wait until it was closed. Since 0.3.0 it's inside PasteFlow's own window, which isn't in the
+# taskbar, so CloseMainWindow doesn't find it.
+$closed = if ($null -ne (Until 60 { Windows 'count' })) { $null = Windows 'close'; Until 20 { (Windows 'count') -eq 0 } }
 Check "The welcome was closed, after $closed s" ($null -ne $closed)
 Start-Sleep 2
 Set-Clipboard $sentence
