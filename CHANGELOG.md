@@ -34,6 +34,14 @@ PasteFlow updates itself, so you normally don't need to download these by hand.
 
 # Mac
 
+## 0.3.11 (28 December 2026)
+- Fixed: PasteFlow could close by itself when macOS failed to read the text in a picture.
+- If the file with your history gets damaged, PasteFlow repairs it, keeps everything it can still read and tells you. It always starts.
+- It tells you when it can't save what you copy, for example because the disk is full.
+- Deleting your whole history is finished even if the Mac turns off in the middle of it.
+- Blur (⌘B) also finds PINs, security codes, long bank account numbers, passwords in commands such as curl -u, and numbers and keys that go on in the next line. It can miss one, so look at the picture before you share it. When it couldn't search a picture, it says so.
+- In JetBrains editors and Android Studio two taps of ⇧ stay with their own search. Pick a color from PasteFlow's menu bar icon there.
+
 ## 0.3.10 (24 December 2026)
 - Screenshots of apps you never save from now also stay out when they reach PasteFlow late: after the thumbnail in the corner is gone, after you switched to another app, or after a restart. Files you download from those apps stay out too.
 - When blurring finds nothing (⌘B), a Return you had already pressed no longer pastes the picture before you could read that.
