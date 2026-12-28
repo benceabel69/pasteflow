@@ -1,0 +1,19 @@
+# Which keys an app hears that gets its permission while it runs.
+name: Mac probe taps
+on:
+  push:
+    branches: [mac-lab]
+    paths: [probe-taps.sh]
+jobs:
+  ask:
+    name: ${{ matrix.machine }}
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [macos-15, macos-15-intel, macos-26-intel]
+    steps:
+      - uses: actions/checkout@v7
+      - run: ./probe-taps.sh
+        continue-on-error: true
