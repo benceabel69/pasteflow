@@ -1,0 +1,25 @@
+name: Mac probe hang
+on:
+  push:
+    branches: [mac-lab]
+    paths: [.github/workflows/mac-probe-hang.yml]
+permissions:
+  contents: write # only this may read a draft release
+jobs:
+  ask:
+    name: ${{ matrix.machine }}
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [macos-26-intel]
+    steps:
+      - uses: actions/checkout@v7
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          curl -sSfL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" -o app.dmg "https://api.github.com/repos/benceabel69/pasteflow/releases/assets/960359363"
+      - run: ./probe-hang.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "${{ matrix.machine }}", path: results, if-no-files-found: ignore }
