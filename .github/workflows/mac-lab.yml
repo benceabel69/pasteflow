@@ -1,0 +1,52 @@
+# Tries a finished build of PasteFlow for Mac on the Macs people have, with real key presses: the newest macOS and two
+# older ones, on Apple silicon and on Intel. scripts/mac-lab.sh in the app's repo starts it.
+name: Mac lab
+
+on:
+  push:
+    branches: [mac-lab]
+    paths: [run.json]
+
+permissions:
+  contents: write # only this may read a draft release
+
+jobs:
+  try:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: macOS 27, machine: xcode-27 } # GitHub names this one after its Xcode
+          - { name: macOS 26, machine: macos-26 }
+          - { name: macOS 26 on Intel, machine: macos-26-intel }
+          - { name: macOS 15, machine: macos-15 }
+          - { name: macOS 15 on Intel, machine: macos-15-intel }
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Get the build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -sSfL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" -o "$RUNNER_TEMP/build.zip" "$(jq -r .asset run.json)"
+          ditto -x -k "$RUNNER_TEMP/build.zip" .
+          released="$(jq -r '.released // empty' run.json)"
+          [ -z "$released" ] || gh release download "$released" -R "$GITHUB_REPOSITORY" -p '*.dmg' -D pack
+          ls pack
+
+      - name: Use it as a new user does
+        run: pack/ci/try-app.sh "$(ls -d pack/*.dmg pack/app/PasteFlow.app 2>/dev/null | head -1)" "$GITHUB_WORKSPACE/results"
+
+      - name: Its own checks
+        if: always()
+        run: pack/ci/own-checks.sh pack/checks/PasteFlow.app "$GITHUB_WORKSPACE/results"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ${{ matrix.machine }}
+          path: results
+          if-no-files-found: ignore
