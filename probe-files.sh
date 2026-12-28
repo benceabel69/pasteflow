@@ -1,82 +1,79 @@
 #!/bin/bash
-# When does macOS ask about files, after somebody copied one in Finder? Only for GitHub's throwaway Macs.
+# What may an app do with files somebody copied in Finder, and what does Finder do with files an app puts on the clipboard?
+# Only for GitHub's throwaway Macs.
 set -u
 [ "${GITHUB_ACTIONS:-}" = true ] || { echo "Only for GitHub's Macs."; exit 2; }
 OUT="$PWD/results"; mkdir -p "$OUT" /tmp/probes
 echo "macOS $(sw_vers -productVersion) ($(sw_vers -buildVersion)) $(uname -m)"
+csrutil status
 swiftc -O -swift-version 5 -o /tmp/fileprobe probe-files.swift 2>&1 | grep error: | head; swiftc -O -o /tmp/drive drive.swift 2>/dev/null
-P=/tmp/fileprobe; n=0
-# An app of its own for every try, so that no answer of macOS carries over.
+P=/tmp/fileprobe
+cat > /tmp/sandbox.plist <<X
+<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>com.apple.security.app-sandbox</key><true/></dict></plist>
+X
+# make <name> [sandbox]: an app of its own for every try, so that no answer of macOS carries over.
 make() {
   local app="/tmp/probes/$1.app"; mkdir -p "$app/Contents/MacOS"; cp $P "$app/Contents/MacOS/probe"
   cat > "$app/Contents/Info.plist" <<X
-<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>test.files.$1</string><key>CFBundleExecutable</key><string>probe</string><key>CFBundleName</key><string>$1</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>1</string><key>CFBundleVersion</key><string>1</string><key>LSUIElement</key><true/><key>NSDesktopFolderUsageDescription</key><string>Probe</string><key>NSDocumentsFolderUsageDescription</key><string>Probe</string><key>NSDownloadsFolderUsageDescription</key><string>Probe</string></dict></plist>
+<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>test.files.$1</string><key>CFBundleExecutable</key><string>probe</string><key>CFBundleName</key><string>$1</string><key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>1</string><key>CFBundleVersion</key><string>1</string><key>LSUIElement</key><true/><key>NSDesktopFolderUsageDescription</key><string>Probe</string><key>NSDocumentsFolderUsageDescription</key><string>Probe</string></dict></plist>
 X
-  codesign -s - -f "$app" 2>/dev/null
+  if [ "${2:-}" = sandbox ]; then codesign -s - -f --entitlements /tmp/sandbox.plist "$app" 2>/dev/null; else codesign -s - -f "$app" 2>/dev/null; fi
 }
-look() { $P windows | sort > /tmp/now.txt; comm -13 /tmp/before.txt /tmp/now.txt; }
-# try <name> <steps> <paths…>: an app without permissions does these things. What's on screen afterwards that wasn't before?
+# try <name> <steps> <paths…>: an app does these things. A name that begins with "boxed" is one in Apple's sandbox.
 try() {
-  local name="$1" steps="$2"; shift 2
-  [ -d "/tmp/probes/$name.app" ] || make "$name"
-  rm -f /tmp/probes/out.txt; $P windows | sort > /tmp/before.txt
-  echo "   $name"
+  local name="$1" steps="$2" out=/tmp/probes/out.txt; shift 2
+  case "$name" in boxed*) out="$HOME/Library/Containers/test.files.$name/Data/out.txt"; make "$name" sandbox ;; *) make "$name" ;; esac
+  rm -f "$out"; echo "   $name"
   open -n -a "/tmp/probes/$name.app" --args app /tmp/probes/out.txt "$steps" "$@"
-  local end=$((SECONDS + 9))
-  while [ $SECONDS -lt $end ] && ! grep -q "      done" /tmp/probes/out.txt 2>/dev/null; do sleep 0.3; done
-  sleep 1.2; cat /tmp/probes/out.txt 2>/dev/null; grep -q "      done" /tmp/probes/out.txt 2>/dev/null || echo " <- it never came back"
-  local new; new="$(look)"
-  if echo "$new" | grep -q UserNotificationCenter; then n=$((n + 1)); echo "      >>> macOS ASKS: $(echo "$new" | tr '\n' ';')"; screencapture -x "$OUT/$n-$name.png"
-  elif [ -n "$new" ]; then echo "      new windows: $(echo "$new" | tr '\n' ';')"; fi
-  pkill -f "/tmp/probes/$name.app" ; pkill -x UserNotificationCenter; sleep 0.6
+  local end=$((SECONDS + 12))
+  while [ $SECONDS -lt $end ] && ! grep -q "      done" "$out" 2>/dev/null; do sleep 0.3; done
+  cat "$out" 2>/dev/null; grep -q "      done" "$out" 2>/dev/null || { echo " <- it never came back"; screencapture -x "$OUT/$name.png"; }
+  $P windows | grep -i "UserNotificationCenter" | sed 's/^/      >>> macOS asks: /'
+  pkill -f "/tmp/probes/$name.app"; sleep 0.4
 }
-# A real copy: Finder shows the file, and somebody presses ⌘C.
 copy() {
-  $P text; open -R "$1"; sleep 2.5
-  /tmp/drive tap cmd+c; sleep 1.2
+  $P text; open -R "$1"; sleep 2.5; /tmp/drive tap cmd+c; sleep 1.2
   $P types > /tmp/types.txt; grep -q file-url /tmp/types.txt || { sleep 2; /tmp/drive tap cmd+c; sleep 1.5; $P types > /tmp/types.txt; }
-  grep -q file-url /tmp/types.txt && echo "=== copied in Finder: $1" || { echo "=== NOT COPIED: $1"; cat /tmp/types.txt; $P windows; screencapture -x "$OUT/not-copied.png"; }
+  grep -q file-url /tmp/types.txt && echo "=== copied in Finder: $1" || { echo "=== NOT COPIED: $1"; $P windows; screencapture -x "$OUT/not-copied.png"; }
+}
+# What arrives when somebody presses Command-V in an empty folder of Finder?
+into() {
+  mkdir -p "/tmp/in/$1"; open "/tmp/in/$1"; sleep 2.5; /tmp/drive tap cmd+v; sleep 3
+  echo "      >>> in Finder: $(cd "/tmp/in/$1" && for f in *; do [ -e "$f" ] && echo "$f ($(stat -f %z "$f"))"; done | tr '\n' ';')"
+  /tmp/drive tap cmd+w; sleep 0.5
 }
 $P picture /tmp/whale.png
-for place in Documents Desktop Downloads; do
-  mkdir -p "$HOME/$place/Trip"; for name in whale second; do cp /tmp/whale.png "$HOME/$place/$name.png"; done
-  echo "words" > "$HOME/$place/notes.txt"; cp /tmp/whale.png "$HOME/$place/Trip/deep.png"
-done
-echo "=== without a copy: is the question seen at all?"
-try control-documents path,stat,icon,read "$HOME/Documents/whale.png"
-try control-desktop path,read "$HOME/Desktop/whale.png"
-for place in Documents Desktop; do
-  copy "$HOME/$place/whale.png"; [ $place = Documents ] && cat /tmp/types.txt
-  try "stat-$place" string,stat,gone
-  try "icon-$place" string,icon
-  try "thumb-$place" string,thumb
-  try "names-$place" names,read
-  try "string-$place" string,read
-  try "objects-$place" objects,stat,icon,thumb,picture,read,other,folder "$HOME/$place/whale.png" "$HOME/$place/second.png"
-  $P text
-  try "objects-$place" path,read "$HOME/$place/whale.png"
-  try "write-$place" write "$HOME/$place/whale.png"; $P types
-  try "after-write-$place" objects,read
-  try "show-$place" path,reveal,wait "$HOME/$place/whale.png"
-  try "open-$place" path,open,wait "$HOME/$place/whale.png"
-  pkill -x Preview
-  xattr "$HOME/$place/whale.png" "$HOME/$place" | sed 's/^/      attribute: /'
-done
-copy "$HOME/Downloads/whale.png"
-try string-Downloads string,stat,read
-try objects-Downloads objects,read
-copy "$HOME/Documents/Trip"; cat /tmp/types.txt
-try folder-Documents objects,stat,icon,thumb
-echo "=== several"
-open "$HOME/Documents"; sleep 2; $P text; /tmp/drive tap cmd+a; sleep 0.5; /tmp/drive tap cmd+c; sleep 1.5; $P types
-try several-Documents objects,read
-echo "=== another disk"
-hdiutil create -quiet -size 20m -fs APFS -volname Stick /tmp/stick.dmg && hdiutil attach -quiet /tmp/stick.dmg; cp /tmp/whale.png /Volumes/Stick/
-try control-disk path,stat,icon,read /Volumes/Stick/whale.png
-copy /Volumes/Stick/whale.png
-try string-disk string,stat,icon,read
-try objects-disk objects,read
-echo "=== what tccd wrote down"
-sqlite3 "$HOME/Library/Application Support/com.apple.TCC/TCC.db" "select service, client, auth_value from access where client like 'test.files%'"
-log show --last 12m --style compact --predicate 'process == "tccd" AND eventMessage CONTAINS "test.files"' 2>/dev/null | grep -E "PROMPT|prompt" | sed -E 's/^(.{0,23}).*(AUTHREQ_PROMPTING|PROMPT)/\1 \2/' | cut -c1-220 | head -30
+for place in Documents Desktop; do cp /tmp/whale.png "$HOME/$place/whale.png"; echo words > "$HOME/$place/notes.txt"; done
+echo "=== is the folder protected here at all?"
+try control path,read "$HOME/Documents/whale.png"
+log show --last 40s --style compact --predicate 'subsystem == "com.apple.TCC"' 2>/dev/null | grep -i "test.files\|SystemPolicyDocuments" | cut -c1-260 | head -8
+sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "select service, client, auth_value from access where service like 'kTCCServiceSystemPolicy%'" | head -12
+copy "$HOME/Documents/whale.png"; $P kinds
+into straight-from-finder
+echo "=== an app in Apple's sandbox, which has no rights to that file"
+copy "$HOME/Documents/whale.png"
+try boxed-control path,read "$HOME/Documents/whale.png"
+try boxed-string string,stat,read
+try boxed-names names,read
+try boxed-objects objects,stat,read
+$P text
+try boxed-later path,read "$HOME/Documents/whale.png"
+echo "=== files an app puts on the clipboard"
+try writes-objects write "$HOME/Documents/whale.png" "$HOME/Documents/notes.txt"; $P types; into objects
+try writes-names writenames "$HOME/Documents/whale.png" "$HOME/Documents/notes.txt"; $P types; into names
+try boxed-writes-objects write "$HOME/Documents/whale.png"; $P types; into boxed-objects
+try boxed-writes-names writenames "$HOME/Documents/whale.png"; $P types; into boxed-names
+echo "=== 3000 files"
+mkdir -p "$HOME/Documents/Many"; (cd "$HOME/Documents/Many" && for i in $(seq 1 3000); do : > "file $i.txt"; done)
+open "$HOME/Documents/Many"; sleep 6; $P text; /tmp/drive tap cmd+a; sleep 1.5; /tmp/drive tap cmd+c; sleep 5; $P times
+/tmp/drive tap cmd+w; sleep 0.5
+echo "=== text with formatting"
+printf '<html><body><p>Plain <b>bold</b> and <a href="https://example.com/">a link</a></p><table border="1"><tr><td>one</td><td>two</td></tr></table></body></html>' > /tmp/page.html
+textutil -convert rtf /tmp/page.html -output /tmp/page.rtf
+open -a TextEdit /tmp/page.rtf; sleep 4; /tmp/drive tap cmd+a; sleep 0.5; $P text; /tmp/drive tap cmd+c; sleep 1; echo "   from TextEdit"; $P kinds
+$P keep; /tmp/drive tap cmd+n; sleep 2; /tmp/drive tap cmd+v; sleep 1.5; /tmp/drive tap cmd+a; sleep 0.5; $P text; /tmp/drive tap cmd+c; sleep 1
+echo "   kept, pasted into TextEdit and copied again: bold $($P rtf | grep -c '\\b '), a link $($P rtf | grep -c HYPERLINK), a table $($P rtf | grep -c trowd)"
+pkill -x TextEdit
+open -a Safari /tmp/page.html; sleep 9; $P text; /tmp/drive tap cmd+a; sleep 0.7; /tmp/drive tap cmd+c; sleep 1.5; echo "   from Safari"; $P kinds; $P html | cut -c1-300
+pkill -x Safari; screencapture -x "$OUT/end.png"
 exit 0

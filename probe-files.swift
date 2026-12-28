@@ -4,6 +4,10 @@
 //   fileprobe windows              every window on screen
 //   fileprobe types                what's on the clipboard
 //   fileprobe picture out.png      a small picture
+//   fileprobe kinds                every kind of thing on the clipboard, how large it is, and how large its pictures are
+//   fileprobe times                how long each way to read the list of copied files takes
+//   fileprobe rtf | html           the beginning of that
+//   fileprobe keep                 puts back only text, RTF and HTML, as a history would
 //   fileprobe app <out> <steps> <paths…>   inside a bundle that was started with `open`
 import AppKit
 import QuickLookThumbnailing
@@ -13,7 +17,9 @@ func give(_ index: Int) -> String { args.count > index ? args[index] : "" }
 
 /// The steps an app takes, each written down before it's tried, so that one that never comes back can be seen.
 @MainActor final class Steps: NSObject, NSApplicationDelegate {
-    let out = give(2), steps = give(3).split(separator: ",").map(String.init), paths = Array(args.dropFirst(4))
+    // An app in Apple's sandbox can only write into its own folder.
+    let out = ProcessInfo.processInfo.environment["APP_SANDBOX_CONTAINER_ID"] == nil ? give(2) : NSHomeDirectory() + "/out.txt"
+    let steps = give(3).split(separator: ",").map(String.init), paths = Array(args.dropFirst(4))
     var url: URL?
 
     func say(_ text: String) {
@@ -104,6 +110,16 @@ func give(_ index: Int) -> String { args.count > index ? args[index] : "" }
                 board.clearContents()
                 return "\(board.writeObjects(paths.map { URL(fileURLWithPath: $0) as NSURL }))"
             }
+            case "writenames": step("their addresses and their names, as Finder does it") {
+                board.clearContents()
+                let items = paths.map { path in
+                    let item = NSPasteboardItem()
+                    item.setString(URL(fileURLWithPath: path).absoluteString, forType: .fileURL)
+                    return item
+                }
+                items.first?.setString(paths.map { ($0 as NSString).lastPathComponent }.joined(separator: "\n"), forType: .string)
+                return "\(board.writeObjects(items))"
+            }
             case "writeitem": step("the same as items with a picture") {
                 board.clearContents()
                 let item = NSPasteboardItem()
@@ -138,6 +154,31 @@ case "types":
         for type in [NSPasteboard.PasteboardType.fileURL, .string, .URL] { if let text = item.string(forType: type) { print("         \(type.rawValue) = \(text.prefix(150))") } }
     }
     print("      all: " + (board.types ?? []).map(\.rawValue).joined(separator: ", "))
+case "kinds":
+    let board = NSPasteboard.general
+    print("      " + (board.types ?? []).map { type in
+        let data = board.data(forType: type), size = data.flatMap { NSBitmapImageRep(data: $0) }.map { " (picture \($0.pixelsWide)x\($0.pixelsHigh))" } ?? ""
+        return "\(type.rawValue) [\(data?.count ?? -1)]\(size)"
+    }.joined(separator: "\n      "))
+case "times":
+    let board = NSPasteboard.general
+    func time(_ name: String, _ work: () -> String) { let began = Date(), result = work(); print("      \(name): \(result) in \(Int(Date().timeIntervalSince(began) * 1000)) ms") }
+    time("types") { "\(board.types?.count ?? 0)" }
+    time("the string") { "\(board.string(forType: .string)?.count ?? 0) characters" }
+    time("items") { "\(board.pasteboardItems?.count ?? 0)" }
+    time("the first 1000 addresses, one by one") {
+        let urls = (board.pasteboardItems ?? []).prefix(1000).compactMap { $0.string(forType: .fileURL).flatMap { URL(string: $0) }.flatMap { ($0 as NSURL).filePathURL } }
+        return "\(urls.count), \(urls.first?.path ?? "")"
+    }
+    time("the list of names") { "\((board.propertyList(forType: NSPasteboard.PasteboardType("NSFilenamesPboardType")) as? [String])?.count ?? 0)" }
+    time("all as objects") { "\((board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL])?.count ?? 0)" }
+case "rtf": print(NSPasteboard.general.string(forType: .rtf).map { String($0.prefix(900)) } ?? "none")
+case "html": print(NSPasteboard.general.string(forType: .html).map { String($0.prefix(500)) } ?? "none")
+case "keep":
+    let board = NSPasteboard.general, item = NSPasteboardItem()
+    for type in [NSPasteboard.PasteboardType.rtf, .html, .string] { if let data = board.data(forType: type) { item.setData(data, forType: type) } }
+    board.clearContents()
+    print("      kept: \(item.types.map(\.rawValue)), \(board.writeObjects([item]))")
 case "text":
     NSPasteboard.general.clearContents()
     NSPasteboard.general.setString("only words", forType: .string)
