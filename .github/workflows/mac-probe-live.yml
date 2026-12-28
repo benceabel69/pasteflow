@@ -1,0 +1,19 @@
+# The published version updates itself to the newest one.
+name: Mac probe live
+on:
+  push:
+    branches: [mac-lab]
+    paths: [probe-live.sh]
+jobs:
+  update:
+    name: ${{ matrix.machine }}
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [macos-15-intel, macos-26]
+    steps:
+      - uses: actions/checkout@v7
+      - run: ./probe-live.sh
+        continue-on-error: true
