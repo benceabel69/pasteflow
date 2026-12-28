@@ -4,6 +4,11 @@ PasteFlow updates itself, so you normally don't need to download these by hand.
 
 # Windows
 
+## 0.3.1 beta (28 December 2026)
+- Blur (Ctrl+B) also finds PINs, security codes, long bank account numbers, passwords in commands such as curl -u, and numbers and keys that go on in the next line. It can miss one, so look at the picture before you share it.
+- A slow disk no longer holds the window up while a setting or a reminder is saved.
+- Deleting your whole history is finished even if the PC turns off in the middle of it.
+
 ## 0.3.0 beta (24 December 2026)
 - The Mac app's features, in the same window, with the same tabs and the same look.
 - Hold Ctrl+V to open PasteFlow. A quick Ctrl+V pastes as always. You can turn it off in Settings.
