@@ -1,9 +1,9 @@
 # Quick questions to real Macs.
-name: Mac probe Intel
+name: Mac probe 26
 on:
   push:
     branches: [mac-lab]
-    paths: [.github/workflows/mac-probe-intel.yml]
+    paths: [.github/workflows/mac-probe-26.yml]
 jobs:
   ask:
     name: ${{ matrix.machine }}
@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v7
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: gh release download v0.3.11 -R "$GITHUB_REPOSITORY" -p '*.dmg' -D pack
-      - run: ./probe.sh
+      - run: ./probe26.sh
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: "${{ matrix.machine }}", path: results, if-no-files-found: ignore }
