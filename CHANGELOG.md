@@ -39,6 +39,17 @@ PasteFlow updates itself, so you normally don't need to download these by hand.
 
 # Mac
 
+## 0.3.12 (28 December 2026)
+- Works without any permission, and without an account to start: double-tap ⌘, pick an item with ↩ and press ⌘V. Letting PasteFlow press ⌘V for you is a choice now, in Settings → General.
+- For that choice, macOS 27.3 has a new permission called System & App Protection Override. PasteFlow shows the steps next to System Settings.
+- Opened straight from the download, PasteFlow offers to move itself to Applications.
+- PasteFlow starts with your Mac, so your history has no gaps. You can turn that off in Settings → General.
+- On macOS 15 and 26, two taps of ⌘ open PasteFlow and not Siri as well. Siri gets its shortcut back when PasteFlow quits.
+- Updates go in by themselves once nobody has used the Mac for five minutes.
+- Fixed: holding ⌘V could fail to open PasteFlow.
+- Fixed: PasteFlow’s window could freeze while macOS was still getting the icons of other apps.
+- Fixed: the Mark Up editor could crash on a Mac without a graphics card, such as a virtual one.
+
 ## 0.3.11 (28 December 2026)
 - Fixed: PasteFlow could close by itself when macOS failed to read the text in a picture.
 - If the file with your history gets damaged, PasteFlow repairs it, keeps everything it can still read and tells you. It always starts.
