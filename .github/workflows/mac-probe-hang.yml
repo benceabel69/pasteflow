@@ -13,12 +13,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        machine: [macos-26-intel]
+        machine: [macos-26-intel, macos-26]
     steps:
       - uses: actions/checkout@v7
       - env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          curl -sSfL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" -o app.dmg "https://api.github.com/repos/benceabel69/pasteflow/releases/assets/960359363"
+          curl -sSfL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" -o app.dmg "https://api.github.com/repos/benceabel69/pasteflow/releases/assets/960440062"
       - run: ./probe-hang.sh
       - uses: actions/upload-artifact@v7
         if: always()
