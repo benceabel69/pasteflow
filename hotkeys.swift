@@ -2,7 +2,12 @@
 import Foundation
 typealias Enabled = @convention(c) (Int32) -> Bool
 typealias Value = @convention(c) (Int32, UnsafeMutablePointer<UInt16>, UnsafeMutablePointer<UInt16>, UnsafeMutablePointer<UInt32>) -> Int32
+typealias Switch = @convention(c) (Int32, Bool) -> Int32
 let sky = dlopen("/System/Library/PrivateFrameworks/SkyLight.framework/SkyLight", RTLD_NOW)
+if CommandLine.arguments.count == 3, let id = Int32(CommandLine.arguments[2]), let s = dlsym(sky, "CGSSetSymbolicHotKeyEnabled") ?? dlsym(sky, "SLSSetSymbolicHotKeyEnabled") {
+    print("switching \(id) \(CommandLine.arguments[1]): \(unsafeBitCast(s, to: Switch.self)(id, CommandLine.arguments[1] == "on"))")
+    exit(0)
+}
 for id in [160, 162, 164, 175, 176, 177, 178, 179, 180, 184, 190, 222, 223, 224, 225, 226, 227, 228, 229, 230] as [Int32] {
     guard let e = dlsym(sky, "CGSIsSymbolicHotKeyEnabled") ?? dlsym(sky, "SLSIsSymbolicHotKeyEnabled"),
           let v = dlsym(sky, "CGSGetSymbolicHotKeyValue") ?? dlsym(sky, "SLSGetSymbolicHotKeyValue") else { print("no symbols"); break }
