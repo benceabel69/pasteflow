@@ -14,7 +14,7 @@ jobs:
   try:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.machine }}
-    timeout-minutes: 30
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       matrix:
@@ -43,6 +43,10 @@ jobs:
       - name: Its own checks
         if: always()
         run: pack/ci/own-checks.sh pack/checks/PasteFlow.app "$GITHUB_WORKSPACE/results"
+
+      - name: Update itself while nobody's there
+        if: always() && hashFiles('pack/update/appcast.xml') != ''
+        run: pack/ci/try-update.sh pack/update "$GITHUB_WORKSPACE/results"
 
       - uses: actions/upload-artifact@v7
         if: always()
