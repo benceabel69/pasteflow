@@ -1,0 +1,23 @@
+# Quick questions to real Macs.
+name: Mac probe
+on:
+  push:
+    branches: [mac-lab]
+    paths: [probe.sh]
+jobs:
+  ask:
+    name: ${{ matrix.machine }}
+    runs-on: ${{ matrix.machine }}
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [macos-15, macos-26, xcode-27]
+    steps:
+      - uses: actions/checkout@v7
+      - env: { GH_TOKEN: "${{ github.token }}" }
+        run: gh release download v0.3.11 -R "$GITHUB_REPOSITORY" -p '*.dmg' -D pack
+      - run: ./probe.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "${{ matrix.machine }}", path: results, if-no-files-found: ignore }
