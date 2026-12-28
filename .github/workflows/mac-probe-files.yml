@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        machine: [macos-26-intel, xcode-27]
+        machine: [macos-26-intel, macos-15-intel]
     steps:
       - uses: actions/checkout@v7
       - run: ./probe-files.sh || true

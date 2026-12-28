@@ -174,6 +174,30 @@ case "times":
     time("all as objects") { "\((board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL])?.count ?? 0)" }
 case "rtf": print(NSPasteboard.general.string(forType: .rtf).map { String($0.prefix(900)) } ?? "none")
 case "html": print(NSPasteboard.general.string(forType: .html).map { String($0.prefix(500)) } ?? "none")
+case "front": print(NSWorkspace.shared.frontmostApplication?.localizedName ?? "nobody")
+case "put":  // put general|own names|objects <seconds> <paths…>
+    let board = give(2) == "own" ? NSPasteboard(name: .init("test.files.own")) : .general, paths = Array(args.dropFirst(5))
+    board.clearContents()
+    if give(3) == "objects" { print("      written: \(board.writeObjects(paths.map { URL(fileURLWithPath: $0) as NSURL }))") } else {
+        let items = paths.map { path in
+            let item = NSPasteboardItem()
+            item.setString(URL(fileURLWithPath: path).absoluteString, forType: .fileURL)
+            return item
+        }
+        items.first?.setString(paths.map { ($0 as NSString).lastPathComponent }.joined(separator: "\n"), forType: .string)
+        print("      written: \(board.writeObjects(items))")
+    }
+    fflush(stdout)
+    RunLoop.main.run(until: Date().addingTimeInterval(Double(give(4)) ?? 0))
+case "list":  // list general|own
+    let board = give(2) == "own" ? NSPasteboard(name: .init("test.files.own")) : .general
+    let urls = board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+    print("      \(board.pasteboardItems?.count ?? 0) items:", urls.map { $0.lastPathComponent + ($0.hasDirectoryPath ? "/" : "") }.joined(separator: ", "), "| as text:", board.string(forType: .string)?.replacingOccurrences(of: "\n", with: ", ") ?? "none")
+case "only":  // only html|rtf: that kind and the text
+    let board = NSPasteboard.general, item = NSPasteboardItem()
+    for type in [give(2) == "html" ? NSPasteboard.PasteboardType.html : .rtf, .string] { if let data = board.data(forType: type) { item.setData(data, forType: type) } }
+    board.clearContents()
+    print(board.writeObjects([item]))
 case "keep":
     let board = NSPasteboard.general, item = NSPasteboardItem()
     for type in [NSPasteboard.PasteboardType.rtf, .html, .string] { if let data = board.data(forType: type) { item.setData(data, forType: type) } }

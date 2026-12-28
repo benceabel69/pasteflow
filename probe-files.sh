@@ -42,38 +42,40 @@ into() {
   echo "      >>> in Finder: $(cd "/tmp/in/$1" && for f in *; do [ -e "$f" ] && echo "$f ($(stat -f %z "$f"))"; done | tr '\n' ';')"
   /tmp/drive tap cmd+w; sleep 0.5
 }
+# ready <app>: waits until it's in front with a window.
+ready() {
+  local end=$((SECONDS + 60))
+  while [ $SECONDS -lt $end ]; do $P windows | grep -q "^$1 " && [ "$($P front)" = "$1" ] && { sleep 1.5; return 0; }; sleep 0.5; done
+  echo "   $1 never came to the front, $($P front) did"; $P windows | head -5; screencapture -x "$OUT/not-$1.png"; return 1
+}
+tap() { /tmp/drive tap "$1"; sleep "${2:-0.7}"; }
+bold() { echo "      $1: bold $($P rtf | grep -c '\\b[ \\]'), a link $($P rtf | grep -c HYPERLINK), a table $($P rtf | grep -c trowd)"; }
 $P picture /tmp/whale.png
-for place in Documents Desktop; do cp /tmp/whale.png "$HOME/$place/whale.png"; echo words > "$HOME/$place/notes.txt"; done
-echo "=== is the folder protected here at all?"
-try control path,read "$HOME/Documents/whale.png"
-log show --last 40s --style compact --predicate 'subsystem == "com.apple.TCC"' 2>/dev/null | grep -i "test.files\|SystemPolicyDocuments" | cut -c1-260 | head -8
-sudo sqlite3 "/Library/Application Support/com.apple.TCC/TCC.db" "select service, client, auth_value from access where service like 'kTCCServiceSystemPolicy%'" | head -12
-copy "$HOME/Documents/whale.png"; $P kinds
-into straight-from-finder
-echo "=== an app in Apple's sandbox, which has no rights to that file"
-copy "$HOME/Documents/whale.png"
-try boxed-control path,read "$HOME/Documents/whale.png"
-try boxed-string string,stat,read
-try boxed-names names,read
-try boxed-objects objects,stat,read
-$P text
-try boxed-later path,read "$HOME/Documents/whale.png"
-echo "=== files an app puts on the clipboard"
-try writes-objects write "$HOME/Documents/whale.png" "$HOME/Documents/notes.txt"; $P types; into objects
-try writes-names writenames "$HOME/Documents/whale.png" "$HOME/Documents/notes.txt"; $P types; into names
-try boxed-writes-objects write "$HOME/Documents/whale.png"; $P types; into boxed-objects
-try boxed-writes-names writenames "$HOME/Documents/whale.png"; $P types; into boxed-names
-echo "=== 3000 files"
-mkdir -p "$HOME/Documents/Many"; (cd "$HOME/Documents/Many" && for i in $(seq 1 3000); do : > "file $i.txt"; done)
-open "$HOME/Documents/Many"; sleep 6; $P text; /tmp/drive tap cmd+a; sleep 1.5; /tmp/drive tap cmd+c; sleep 5; $P times
-/tmp/drive tap cmd+w; sleep 0.5
+echo "=== several files"
+mkdir -p /tmp/some/Trip "$HOME/Documents/Trip"
+for place in /tmp/some "$HOME/Documents"; do for name in one two; do echo "words $name" > "$place/$name.txt"; done; done
+for place in /tmp/some "$HOME/Documents"; do for board in own general; do for kind in names objects; do
+  echo "   $kind, $board, $place"; $P put $board $kind 3 "$place/one.txt" "$place/two.txt" "$place/Trip" & sleep 1; $P list $board; wait; echo "      and when it's gone:"; $P list $board
+done; done; done
+echo "   ending at once"; $P put general names 0 /tmp/some/one.txt /tmp/some/two.txt /tmp/some/Trip; sleep 0.5; $P list general
+echo "=== several files, pasted in Finder"
+for kind in names objects; do $P put general $kind 14 "$HOME/Documents/one.txt" "$HOME/Documents/two.txt" "$HOME/Documents/Trip" & sleep 1; into "several-$kind"; wait; done
+echo "=== files pasted into Terminal"
+open -a Terminal; ready Terminal && { /tmp/drive type "cat > /tmp/terminal.txt"; tap return 1; $P put general names 6 "/tmp/some/one.txt" "$HOME/Documents/two.txt" & sleep 1; tap cmd+v 1.5; tap return 0.5; tap ctrl+d 1; wait; sed 's/^/      /' /tmp/terminal.txt; screencapture -x "$OUT/terminal.png"; }
+pkill -x Terminal
 echo "=== text with formatting"
 printf '<html><body><p>Plain <b>bold</b> and <a href="https://example.com/">a link</a></p><table border="1"><tr><td>one</td><td>two</td></tr></table></body></html>' > /tmp/page.html
 textutil -convert rtf /tmp/page.html -output /tmp/page.rtf
-open -a TextEdit /tmp/page.rtf; sleep 4; /tmp/drive tap cmd+a; sleep 0.5; $P text; /tmp/drive tap cmd+c; sleep 1; echo "   from TextEdit"; $P kinds
-$P keep; /tmp/drive tap cmd+n; sleep 2; /tmp/drive tap cmd+v; sleep 1.5; /tmp/drive tap cmd+a; sleep 0.5; $P text; /tmp/drive tap cmd+c; sleep 1
-echo "   kept, pasted into TextEdit and copied again: bold $($P rtf | grep -c '\\b '), a link $($P rtf | grep -c HYPERLINK), a table $($P rtf | grep -c trowd)"
-pkill -x TextEdit
-open -a Safari /tmp/page.html; sleep 9; $P text; /tmp/drive tap cmd+a; sleep 0.7; /tmp/drive tap cmd+c; sleep 1.5; echo "   from Safari"; $P kinds; $P html | cut -c1-300
-pkill -x Safari; screencapture -x "$OUT/end.png"
+open -a TextEdit /tmp/page.rtf
+if ready TextEdit; then
+  tap cmd+a; $P text; tap cmd+c 1.5; echo "   from TextEdit"; $P kinds; bold copied
+  $P keep; tap cmd+n 2.5; tap cmd+v 1.5; tap cmd+a; $P text; tap cmd+c 1.5; bold "kept, pasted and copied again"
+fi
+open -a Safari /tmp/page.html
+if ready Safari; then
+  sleep 4; tap cmd+a; $P text; tap cmd+c 2; echo "   from Safari"; $P kinds; $P html | cut -c1-300
+  $P only html
+  open -a TextEdit; if ready TextEdit; then tap cmd+n 2.5; tap cmd+v 2; tap cmd+a; $P text; tap cmd+c 1.5; bold "only its HTML, pasted into TextEdit and copied again"; fi
+fi
+screencapture -x "$OUT/end.png"
 exit 0
