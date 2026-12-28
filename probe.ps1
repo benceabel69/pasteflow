@@ -1,7 +1,7 @@
 # After a release: an installed older version has to update itself from the real website, with nobody pressing anything.
 # How to run it: put it as probe.ps1 on the branch windows-lab of the public repo benceabel69/pasteflow (docs/WINDOWS.md).
 # The older version is OLD below. It takes about 7 minutes, because an update waits until nobody has used the PC for five.
-$OLD = '0.2.1.4'
+$OLD = '0.3.0.5'
 $out = Join-Path $PWD 'probe-out'
 New-Item -ItemType Directory -Force $out | Out-Null
 $exe = "$env:LOCALAPPDATA\Programs\PasteFlow\app\PasteFlow.exe"
