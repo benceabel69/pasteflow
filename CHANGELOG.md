@@ -39,6 +39,13 @@ PasteFlow updates itself, so you normally don't need to download these by hand.
 
 # Mac
 
+## 0.3.13 (29 December 2026)
+- Files and folders you copy in Finder are in your history now, with a Files tab of their own. ↩ puts the files themselves on the clipboard, ⇧↩ their paths. You can open them or show them in Finder from there.
+- Text keeps its formatting: bold, links, lists and tables come back the way you copied them. ⇧↩ pastes plain text instead.
+- Fixed: now and then, something you copied didn't get into the history, because PasteFlow looked before the other app had finished writing it.
+- Fixed: after you allowed PasteFlow to paste for you, it could quit without opening again.
+- Fixed: on a slow Mac, some questions in Settings could take very long to appear.
+
 ## 0.3.12 (28 December 2026)
 - Works without any permission, and without an account to start: double-tap ⌘, pick an item with ↩ and press ⌘V. Letting PasteFlow press ⌘V for you is a choice now, in Settings → General.
 - For that choice, macOS 27.3 has a new permission called System & App Protection Override. PasteFlow shows the steps next to System Settings.
